@@ -3,6 +3,14 @@ import { isTokenExpired, refreshAccessToken } from "../Api/config";
 
 const AuthContext = createContext();
 
+const clearAuthStorage = () => {
+  const deviceId = localStorage.getItem("ms_device_id");
+  localStorage.clear();
+  if (deviceId) {
+    localStorage.setItem("ms_device_id", deviceId);
+  }
+};
+
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(null);
   const [user, setUser] = useState(null);
@@ -28,7 +36,7 @@ export const AuthProvider = ({ children }) => {
             setToken(activeToken);
             setUser(parsedUser);
           } catch (refreshErr) {
-            localStorage.clear();
+            clearAuthStorage();
             setToken(null);
             setUser(null);
           }
@@ -37,7 +45,7 @@ export const AuthProvider = ({ children }) => {
           setUser(parsedUser);
         }
       } else {
-        localStorage.clear();
+        clearAuthStorage();
         setToken(null);
         setUser(null);
       }
@@ -71,7 +79,7 @@ const login = (token, user) => {
   };
 
   const logout = () => {
-    localStorage.clear();
+    clearAuthStorage();
     setToken(null);
     setUser(null);
   };
@@ -97,7 +105,7 @@ const login = (token, user) => {
       }
       if (Date.now() - lastActivity >= IDLE_LIMIT_MS) {
         sessionStorage.setItem("device_switched_msg", "You were signed out after 30 minutes of inactivity.");
-        localStorage.clear();
+        clearAuthStorage();
         setToken(null);
         setUser(null);
       }
