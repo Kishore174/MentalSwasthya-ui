@@ -7,7 +7,7 @@ import {
   MdQueueMusic,
   MdBook
 } from "react-icons/md";
-import { FiLogOut, FiX, FiChevronRight, FiMail, FiCreditCard, FiGift, FiAward, FiBookOpen, FiUser } from "react-icons/fi";
+import { FiLogOut, FiX, FiChevronRight, FiMail, FiBookOpen } from "react-icons/fi";
 import logo from "../Assets/logo.jpg";
 import { useAuth } from "../context/AuthContext";
 
@@ -28,14 +28,14 @@ const menuItems = [
     group: 0,
   },
   {
-    name: "Daily Intentions Logging",
+    name: "Intention",
     path: "/app/intentions",
     icon: FiBookOpen,
     roles: ["admin", "individual", "user"],
     group: 1,
   },
   {
-    name: "Breathe",
+    name: "Breathing",
     path: "/app/meditation",
     icon: MdSelfImprovement,
     roles: ["admin", "individual", "user"],
@@ -61,34 +61,6 @@ const menuItems = [
     icon: MdQueueMusic,
     roles: ["admin", "individual", "user"],
     group: 1,
-  },
-  {
-    name: "Profile",
-    path: "/app/profile",
-    icon: FiUser,
-    roles: ["admin", "individual", "user", "employee", "org_admin", "super_admin"],
-    group: 2,
-  },
-  {
-    name: "Achievements",
-    path: "/app/achievements",
-    icon: FiAward,
-    roles: ["admin", "individual", "user"],
-    group: 2,
-  },
-  {
-    name: "Buy a Gift Card",
-    path: "/app/gift-cards",
-    icon: FiGift,
-    roles: ["admin", "individual", "user"],
-    group: 2,
-  },
-  {
-    name: "Buy a Subscription",
-    path: "/app/subscription",
-    icon: FiCreditCard,
-    roles: ["admin", "individual", "user"],
-    group: 2,
   },
   {
     name: "About Us",

@@ -178,7 +178,6 @@ const ResetPasswordPage = () => {
                     type="text"
                     maxLength={6}
                     required
-                    placeholder="123456"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                     className="w-full rounded-xl bg-[#062413] border border-[#144729] px-4 py-3 text-center text-xl font-mono tracking-[8px] outline-none focus:border-[#8fb39c] text-white placeholder-gray-600 transition-all"

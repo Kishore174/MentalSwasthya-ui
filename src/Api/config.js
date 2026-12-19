@@ -3,7 +3,7 @@ import { getDeviceId } from "../utils/device";
 
 const API_BASE_URL = process.env.REACT_APP_API_BASE_URL || "";
 
-const API_KEY = process.env.REACT_APP_API_KEY ||"";
+const API_KEY = process.env.REACT_APP_API_KEY ||"https://courtly-steelblue-lapwing-87.hostingersite.com/api";
 
 export const axiosInstance = axios.create({
   baseURL: API_BASE_URL,

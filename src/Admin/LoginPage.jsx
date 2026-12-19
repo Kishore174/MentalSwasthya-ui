@@ -46,8 +46,8 @@ const LoginPage = () => {
     return null;
   };
 
-  // After a fresh login, plain "/app" (or "/") redirects must still pass through the splash → About
-  // onboarding. Only specific deep links (e.g. /app/meditation from a reminder email) skip it.
+  // After login show the splash screen, which then opens the dashboard (no About screen).
+  // Specific deep links (e.g. /app/meditation from a reminder email) skip it.
   const getPostLoginUrl = () => {
     const target = getTargetUrl();
     const path = (target || "").split(/[?#]/)[0].replace(/\/+$/, "");
@@ -55,7 +55,7 @@ const LoginPage = () => {
     return target;
   };
 
-  const [authMode, setAuthMode] = useState("login");
+  const [authMode, setAuthMode] = useState(() => (new URLSearchParams(window.location.search).get("ref") ? "register" : "login")); // invite links open Sign Up
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -164,7 +164,8 @@ const LoginPage = () => {
     setLoading(true);
     try {
       if (authMode === "register") {
-        const giftCodeValue = form.giftCode?.trim() || undefined;
+        const refFromLink = new URLSearchParams(window.location.search).get("ref") || undefined;
+        const giftCodeValue = form.giftCode?.trim() || refFromLink;
         const res = await registerUser({ 
           name: form.name.trim(),
           email: form.email.trim(), 
@@ -426,7 +427,6 @@ const LoginPage = () => {
                     maxLength={6}
                     autoFocus
                     required
-                    placeholder="123456"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                     className="w-full rounded-xl bg-[#062413] border border-[#144729] px-4 py-3 text-center text-2xl font-mono tracking-[8px] outline-none focus:border-[#8fb39c] text-white placeholder-gray-600 transition-all"
@@ -553,7 +553,6 @@ const LoginPage = () => {
                     maxLength={6}
                     autoFocus
                     required
-                    placeholder="123456"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                     className="w-full rounded-xl bg-[#062413] border border-[#144729] px-4 py-3.5 text-center text-2xl font-mono tracking-[8px] outline-none focus:border-[#8fb39c] text-white placeholder-gray-600 transition-all"
@@ -654,7 +653,6 @@ const LoginPage = () => {
                     maxLength={6}
                     autoFocus
                     required
-                    placeholder="123456"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                     className="w-full rounded-xl bg-[#062413] border border-[#144729] px-4 py-3.5 text-center text-2xl font-mono tracking-[6px] sm:tracking-[8px] outline-none focus:border-[#8fb39c] text-white placeholder-gray-600 transition-all"
@@ -724,7 +722,7 @@ const LoginPage = () => {
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="login-email" className="block text-xs font-bold text-[#8fb39c] tracking-wide">{isRegister ? "Email Address" : "Username or Email Address"}</label>
+              <label htmlFor="login-email" className={isRegister ? "block text-xs font-bold text-[#8fb39c] tracking-wide" : "sr-only"}>Email Address</label>
               <div className="relative">
                 <FiMail aria-hidden="true" className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400/80 pointer-events-none" />
                 <input

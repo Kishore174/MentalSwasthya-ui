@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import Header from './Header'
@@ -6,16 +6,40 @@ import Footer from './Footer'
 import FeedbackWidget from '../components/FeedbackWidget'
 import SubscriptionAlertBanner from '../components/SubscriptionAlertBanner'
 import FeatureHints from '../components/FeatureHints'
+import { getMySubscription } from '../Api/subscriptionApi'
 
 const Mainfol = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const location = useLocation();
+
+  // Load the real plan from the server before any page renders, so Premium-only features
+  // (e.g. the Custom playlist tab) are locked/unlocked correctly without visiting Subscription first.
+  const [planReady, setPlanReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const res = await getMySubscription();
+        const sub = res?.data?.data?.subscription;
+        if (sub?.tier) {
+          localStorage.setItem('mentalswasthya_subscription_tier', sub.tier === 'executive' ? 'pro' : sub.tier);
+          if (sub.billingCycle) localStorage.setItem('mentalswasthya_subscription_cycle', sub.billingCycle);
+          if (sub.status) localStorage.setItem('mentalswasthya_subscription_status', sub.status === 'canceled' ? 'cancelled' : sub.status);
+        }
+      } catch (e) { /* offline: fall back to what is stored */ }
+      if (alive) setPlanReady(true);
+    })();
+    return () => { alive = false; };
+  }, []);
+
   const isAboutPage = location.pathname === "/app/about";
   const isDashboard = location.pathname === "/app" || location.pathname === "/app/";
 
   // The feature tour stays mounted (same spot in the tree) while it moves through the pages,
   // so it is rendered once, outside both layouts.
   const tour = <FeatureHints autoStart={isDashboard && !location.state?.fromTool} />;
+
+  if (!planReady) return <div className='w-full min-h-screen bg-[#f6f9f3]' />;
 
   if (isAboutPage) {
     return (

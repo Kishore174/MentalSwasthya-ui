@@ -12,7 +12,9 @@ import {
   FiCheck,
   FiCheckCircle,
   FiXCircle,
-  FiCalendar
+  FiCalendar,
+  FiEye,
+  FiEyeOff
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
@@ -84,6 +86,9 @@ const PROMPT_KITS = [
 const IntentionsScreen = () => {
   const { user } = useAuth();
   const [intentionText, setIntentionText] = useState("");
+  // Privacy eye: hides the text on screen (like a password field) so it can't be read over a shoulder
+  const [hideYesterday, setHideYesterday] = useState(false);
+  const [hideJournal, setHideJournal] = useState(false);
   const [intentions, setIntentions] = useState([]);
   const [promptIndex, setPromptIndex] = useState(0);
 
@@ -186,7 +191,7 @@ const IntentionsScreen = () => {
         <div className="relative mt-3 flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
           <div>
             <h1 className="text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-[#22331b]">
-              Your daily intentions
+              Daily intention
             </h1>
             <p className="text-sm text-[#66785c] mt-2 max-w-2xl leading-6">
               Align your mindset, cultivate gratitude, and anchor your daily purpose through mindful practice.
@@ -429,18 +434,26 @@ const IntentionsScreen = () => {
                   color: "#66785c"
                 }}>
                   <span style={{ margin: "0 auto", paddingLeft: 16 }}>Yesterday's Intention</span>
-                  <span style={{
-                    width: 18,
-                    height: 18,
-                    borderRadius: "50%",
-                    background: "#ffffff",
-                    border: "1px solid #d2e2c8",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: 11,
-                    color: "#547343"
-                  }}>✓</span>
+                  <button
+                    type="button"
+                    onClick={() => setHideYesterday((v) => !v)}
+                    aria-label={hideYesterday ? "Show yesterday's intention" : "Hide yesterday's intention"}
+                    aria-pressed={hideYesterday}
+                    style={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: "50%",
+                      background: "#ffffff",
+                      border: "1px solid #d2e2c8",
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      color: "#547343",
+                      cursor: "pointer"
+                    }}
+                  >
+                    {hideYesterday ? <FiEyeOff size={14} /> : <FiEye size={14} />}
+                  </button>
                 </div>
 
                 <p style={{
@@ -448,7 +461,8 @@ const IntentionsScreen = () => {
                   fontSize: "1.35rem",
                   color: "#2a3824",
                   fontWeight: 600,
-                  margin: "8px 0"
+                  margin: "8px 0",
+                  ...(hideYesterday ? { color: "transparent", textShadow: "0 0 9px rgba(42,56,36,0.75)", userSelect: "none" } : {})
                 }}>
                   "{yesterdayIntentionText}"
                 </p>
@@ -733,6 +747,31 @@ const IntentionsScreen = () => {
                 flexDirection: "column",
                 boxShadow: "inset 0 2px 6px rgba(0,0,0,0.02)"
               }}>
+                <button
+                  type="button"
+                  onClick={() => setHideJournal((v) => !v)}
+                  aria-label={hideJournal ? "Show journal text" : "Hide journal text"}
+                  aria-pressed={hideJournal}
+                  style={{
+                    position: "absolute",
+                    top: 10,
+                    right: 10,
+                    width: 30,
+                    height: 30,
+                    borderRadius: "50%",
+                    background: "#ffffff",
+                    border: "1px solid #ebd9be",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: "#a48e71",
+                    cursor: "pointer",
+                    zIndex: 1
+                  }}
+                >
+                  {hideJournal ? <FiEyeOff size={15} /> : <FiEye size={15} />}
+                </button>
+
                 {/* Journal Watermark Title */}
                 <div style={{
                   textAlign: "center",
@@ -769,7 +808,8 @@ const IntentionsScreen = () => {
                     color: "#293822",
                     resize: "none",
                     backgroundImage: "linear-gradient(transparent 27px, #ebd9be 28px)",
-                    backgroundSize: "100% 28px"
+                    backgroundSize: "100% 28px",
+                    ...(hideJournal ? { color: "transparent", caretColor: "#293822", textShadow: "0 0 9px rgba(41,56,34,0.75)" } : {})
                   }}
                 />
               </div>

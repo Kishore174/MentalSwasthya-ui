@@ -1,5 +1,6 @@
 import { isPremium, PREMIUM_MESSAGE } from "../utils/plan";
 import { toast } from "react-hot-toast";
+import { useNavigate } from "react-router-dom";
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   FiPlay, FiPause, FiSkipBack, FiSkipForward, FiRepeat, FiShuffle,
@@ -98,6 +99,8 @@ const AudioPlaylist = ({
   buttonBg,
   showMusicTab = false
 }) => {
+  const navigate = useNavigate();
+  const [probedDurations, setProbedDurations] = useState({});
   const [tracks, setTracks] = useState([]);
   const [musicTracks, setMusicTracks] = useState([]);
   const [customTracks, setCustomTracks] = useState([]);
@@ -191,12 +194,40 @@ const AudioPlaylist = ({
     const remoteWithLanguage = tracks.map(t => ({
       ...t,
       language: detectLanguage(t),
-      isCustom: false
+      isCustom: false,
+      duration: t.duration || probedDurations[t._id] || 0
     }));
 
-    const extraTracks = showMusicTab ? musicTracks : [];
+    const extraTracks = showMusicTab
+      ? musicTracks.map(t => ({ ...t, duration: t.duration || probedDurations[t._id] || 0 }))
+      : [];
     return [...remoteWithLanguage, ...extraTracks, ...customTracks];
-  }, [tracks, musicTracks, customTracks, showMusicTab]);
+  }, [tracks, musicTracks, customTracks, showMusicTab, probedDurations]);
+
+  // Tracks uploaded without a stored duration: read it from the audio metadata so the list shows a time
+  useEffect(() => {
+    const missing = [...tracks, ...(showMusicTab ? musicTracks : [])].filter(
+      (t) => !t.duration && t.audioUrl && t._id
+    );
+    if (missing.length === 0) return undefined;
+    let cancelled = false;
+    const probes = missing.map((t) => {
+      const a = new Audio();
+      a.preload = "metadata";
+      const done = (value) => {
+        if (cancelled) return;
+        setProbedDurations((prev) => (prev[t._id] !== undefined ? prev : { ...prev, [t._id]: value }));
+      };
+      a.onloadedmetadata = () => done(Number.isFinite(a.duration) ? a.duration : 0);
+      a.onerror = () => done(0);
+      a.src = getFullAudioUrl(t.audioUrl);
+      return a;
+    });
+    return () => {
+      cancelled = true;
+      probes.forEach((a) => { a.onloadedmetadata = null; a.onerror = null; a.src = ""; });
+    };
+  }, [tracks, musicTracks, showMusicTab]);
 
   const hasActiveSearchFilters = useMemo(() => {
     return (
@@ -598,6 +629,22 @@ const AudioPlaylist = ({
 
   return (
     <div className="min-w-0 space-y-6 pb-10">
+      {/* Mobile/tablet: header comes first, above the player */}
+      <div className="xl:hidden">
+            <div>
+              <p className="text-[11px] font-black uppercase tracking-[0.16em]"
+                style={{ color: themeColor }}>
+                guided recordings
+              </p>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-gray-900 mt-2 break-words">
+                {title}
+              </h1>
+              <p className="text-sm text-gray-500 mt-1 font-medium">
+                {subtitle}
+              </p>
+            </div>
+      </div>
+
       <div className="flex flex-col xl:flex-row gap-6 md:gap-8">
 
         {/* ─── LEFT COLUMN: PREMIUM VINYL PLAYER CARD ─── */}
@@ -751,7 +798,7 @@ const AudioPlaylist = ({
         <section className="flex-grow flex flex-col min-w-0">
 
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+          <div className="hidden xl:flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
             <div>
               <p className="text-[11px] font-black uppercase tracking-[0.16em]"
                 style={{ color: themeColor }}>
@@ -780,7 +827,7 @@ const AudioPlaylist = ({
                     id: "custom",
                     label: (
                       <span className="inline-flex items-center gap-1.5">
-                        {isPremium() ? <FiUpload size={14} aria-hidden="true" /> : <FiLock size={14} aria-hidden="true" />}
+                        {isPremium() ? <FiUpload size={14} aria-hidden="true" /> : <FiLock size={14} className="text-yellow-500" aria-hidden="true" />}
                         Personal
                       </span>
                     ),
@@ -794,6 +841,7 @@ const AudioPlaylist = ({
                       onClick={() => {
                         if (filter.id === "custom" && !isPremium()) {
                           toast(PREMIUM_MESSAGE, { icon: "🔒" });
+                          navigate("/app/subscription");
                           return;
                         }
                         setLanguageFilter(filter.id);
@@ -1262,7 +1310,6 @@ const AudioPlaylist = ({
         <audio
           ref={audioRef}
           preload="auto"
-          crossOrigin="anonymous"
           onTimeUpdate={handleTimeUpdate}
           onLoadedMetadata={handleLoadedMetadata}
           onEnded={() => {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { getInviteLink } from "../utils/referral";
 import { FiGift as Gift, FiCopy as Copy, FiShare2 as Share2, FiCheck as Check, FiZap as Sparkles } from "react-icons/fi";
 
 /**
@@ -59,7 +60,9 @@ export default function CompletionScreen({
 
   const shareReferralLink = async () => {
     setPausedAutoClose(true);
-    const inviteMsg = `Hey,\nI came across the "Mental Swasthya" platform, which offers wellness tools that truly help you find peace of mind.\nRegister using the link below and get 14 days premium subscription free!\n\nhttps://mentalswasthya.com/login`;
+    // The link carries this user's unique code so their friends' sign-ups are credited to them
+    const inviteLink = await getInviteLink();
+    const inviteMsg = `Hey,\nI came across the "Mental Swasthya" platform, which offers wellness tools that truly help you find peace of mind.\nRegister using the link below and get 14 days premium subscription free!\n\n${inviteLink}`;
 
     if (navigator.share) {
       try {
@@ -261,10 +264,10 @@ export default function CompletionScreen({
             </div>
 
             <h1 className="ms-serif text-[2.6rem] sm:text-[3.4rem] leading-[1.02] font-medium mt-6">
-              Well done<span className="text-[#b9d98a]">.</span>
+              Well Done<span className="text-[#b9d98a]">!</span>
             </h1>
             <p className="text-[14px] text-white/75 mt-3 max-w-sm leading-relaxed">
-              You showed up for your mind today. Take a moment — notice the stillness you just made room for.
+              You showed up for your mind today. Pause for a moment and feel the stillness you just created!
             </p>
 
             <div className="inline-flex items-center gap-2 mt-5 rounded-2xl bg-white/10 border border-white/15 px-4 py-2.5">
@@ -306,7 +309,7 @@ export default function CompletionScreen({
             </div>
           </div>
           <p className="text-[13px] text-[#4f6648] leading-relaxed mt-3">
-            If your loved ones register using your shared link, you will get an additional 1 month subscription absolutely free (for 3 successful registrations).
+            If your loved ones register using your shared link, you will get 1 month subscription absolutely free (for 3 successful registrations).
           </p>
 
           {/* reward medallions */}

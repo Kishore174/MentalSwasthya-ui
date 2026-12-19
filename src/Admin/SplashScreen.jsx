@@ -1,8 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import loginicon from "../Assets/logo.jpg";
-import { useAuth } from "../context/AuthContext";
-import { hasSeenAbout } from "../utils/onboarding";
 
 /* ─── Font injection ─────────────────────────────────────── */
 const fontLink = document.createElement("link");
@@ -13,17 +11,16 @@ if (!document.head.querySelector('[href*="Cormorant"]')) document.head.appendChi
 
 const SplashScreen = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [phase, setPhase] = useState(0); // 0=mount, 1=show, 2=exit
 
   useEffect(() => {
     const t1 = setTimeout(() => setPhase(1), 80);
     const t2 = setTimeout(() => setPhase(2), 1600);
     const t3 = setTimeout(() => {
-      navigate(hasSeenAbout(user) ? "/app" : "/about", { replace: true });
+      navigate("/app", { replace: true });
     }, 2100);
     return () => [t1, t2, t3].forEach(clearTimeout);
-  }, [navigate, user]);
+  }, [navigate]);
 
   return (
     <div

@@ -2,6 +2,8 @@ import React, { useState, useEffect } from "react";
 import { FiGift, FiCheckCircle, FiDownload, FiCopy, FiX, FiArrowRight } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
+import { Link } from "react-router-dom";
+import { useCurrency } from "../utils/currency";
 
 const DEFAULT_GIFT_MESSAGE = "Wishing you peace, balance, and joy on your mindfulness journey with MentalSwasthya.";
 
@@ -29,6 +31,7 @@ const getCardYear = (card) => {
 const isCardExpired = (card) => card.status !== "active" && getCardYear(card) < new Date().getFullYear();
 
 const GiftCardsScreen = () => {
+  const { currency, prices, format } = useCurrency();
   const { user } = useAuth();
 
   // Buy Gift Card State
@@ -135,7 +138,7 @@ const GiftCardsScreen = () => {
     .sort((a, b) => (a.status === "active" ? 0 : 1) - (b.status === "active" ? 0 : 1));
 
   // Pricing & Tier Specifications for Regular vs Premium
-  const plans = {
+  const basePlans = {
     regular: {
       "3M": {
         id: "3M",
@@ -200,6 +203,14 @@ const GiftCardsScreen = () => {
         badgeText: "1Y Premium VIP"
       }
     }
+  };
+
+  // Prices come from the backend table in the currency chosen on the Subscription page
+  const withPrices = (group, tier) =>
+    Object.fromEntries(Object.entries(group).map(([k, v]) => [k, { ...v, price: format(prices.gift[tier][k]) }]));
+  const plans = {
+    regular: withPrices(basePlans.regular, "regular"),
+    premium: withPrices(basePlans.premium, "premium"),
   };
 
   const cardThemes = {
@@ -338,7 +349,7 @@ const GiftCardsScreen = () => {
         id: `gc-${Date.now()}`,
         name: activeDuration.name,
         planLabel: activeDuration.badgeText,
-        price: activeDuration.price + ".00",
+        price: activeDuration.price,
         recipient: giftData.recipient,
         email: giftData.email,
         codeLast4: codeNum,
@@ -445,6 +456,9 @@ const GiftCardsScreen = () => {
               </div>
               <p className="text-xs text-gray-500 font-medium mt-1">
                 Selected Tier: <strong className="text-[#22331b] font-bold">{activeDuration.name} ({activeDuration.planLabel})</strong> — <span className="text-[#7d9667] font-bold">{activeDuration.price}</span>
+              </p>
+              <p className="text-[11px] text-gray-400 mt-1">
+                Prices in {currency}. Change the currency on the <Link to="/app/subscription" className="underline font-semibold text-[#7d9667]">Subscription page</Link>.
               </p>
             </div>
 
@@ -641,10 +655,10 @@ const GiftCardsScreen = () => {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-100 pb-5">
           <div>
             <span className="bg-[#eef6ea] text-[#7d9667] text-[10px] font-black uppercase tracking-widest px-3 py-1 rounded-full border border-[#d2e2c8] inline-flex items-center gap-1.5">
-              <FiGift size={13} className="text-[#7d9667]" /> Gift Tracking & Usage History
+              <FiGift size={13} className="text-[#7d9667]" /> Gift Cards Tracking & Usage History
             </span>
             <h2 className="text-xl sm:text-2xl md:text-3xl font-black text-[#22331b] mt-2">
-              My Gifted Wellness Cards & Status
+              Gifted Wellness Cards & Status
             </h2>
             <p className="text-xs text-[#66785c] mt-1 leading-relaxed">
               Here are the wellness gift cards you have gifted to your loved ones and their current usage status.
@@ -766,7 +780,7 @@ const GiftCardsScreen = () => {
         </div>
 
         <p className="text-[11px] sm:text-xs font-semibold text-[#66785c] text-center border-t border-gray-100 pt-4">
-          All gift cards, except the Active ones, will be removed from this page at the end of the calendar year
+          All gift cards, except the unused ones, will be removed from this page at the end of the calendar year
         </p>
       </section>
 

@@ -1,8 +1,9 @@
+import { useCurrency } from "../utils/currency";
 import React, { useState, useEffect } from "react";
 import {
   FiCheck, FiX, FiActivity, FiZap, FiCalendar,
-  FiArrowRight, FiCopy, FiShare2, FiGift, FiStar, FiPercent, FiClock,
-  FiPauseCircle, FiPlayCircle, FiAlertCircle, FiCheckCircle, FiRefreshCw
+  FiArrowRight, FiCopy, FiShare2, FiGift, FiClock,
+  FiPauseCircle, FiPlayCircle, FiAlertCircle, FiCheckCircle, FiRefreshCw, FiGlobe, FiChevronDown, FiChevronUp
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
@@ -16,6 +17,8 @@ import {
 
 const SubscriptionScreen = () => {
   const { user } = useAuth();
+  const { currency, setCurrency, currencies, prices, format } = useCurrency();
+  const [currencyOpen, setCurrencyOpen] = useState(false);
 
   // Load initial settings with dynamic states
   const [currentTier, setCurrentTier] = useState(() => {
@@ -97,15 +100,15 @@ const SubscriptionScreen = () => {
         { text: "Preloaded Meditation and Affirmations", checked: true },
         { text: "Two Streak Freezes for every 15 days in milestone achievements", checked: true },
         { text: "Streak Reminders", checked: true },
-        { text: "Weekly Off Protection", checked: true }
+        { text: "Rest Day Protection", checked: true }
       ]
     },
     {
       id: "pro",
       name: "Wellness Pro",
       desc: "Unlock custom presets, personal tracks, and offline sync.",
-      monthlyPrice: 9.99,
-      annualPrice: 7.99,
+      monthlyPrice: prices.plan.monthly,
+      annualPrice: prices.plan.yearly,
       icon: FiZap,
       iconColor: "text-amber-600 bg-amber-50 border-amber-200",
       themeClass: "border-[#7d9667]/40 bg-gradient-to-br from-white to-[#eef6ea]/20",
@@ -116,7 +119,7 @@ const SubscriptionScreen = () => {
         { text: "Personal uploading facility along with Preloaded Meditation and Affirmations", checked: true },
         { text: "Two Streak Freezes for every 15 days in milestone achievements", checked: true },
         { text: "Streak Reminders", checked: true },
-        { text: "Weekly Off Protection", checked: true }
+        { text: "Rest Day Protection", checked: true }
       ]
     }
   ];
@@ -265,37 +268,35 @@ const SubscriptionScreen = () => {
         </p>
       </section>
 
-      {/* ─── SECTION 1: INTRODUCTORY OFFER BANNER ─── */}
-      <div className="rounded-[28px] bg-gradient-to-r from-[#1b3420] via-[#2d4d33] to-[#45694b] text-white p-5 sm:p-6 md:p-7 shadow-lg border border-emerald-800/40 relative overflow-hidden flex flex-col md:flex-row items-stretch md:items-center justify-between gap-5">
-        <div className="absolute right-0 top-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
-        
-        <div className="flex items-start sm:items-center gap-3 sm:gap-4 relative z-10 min-w-0">
-          <div className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-amber-400/20 border border-amber-400/30 flex items-center justify-center text-amber-300 flex-shrink-0 shadow-inner">
-            <FiPercent className="w-5 h-5 sm:w-7 sm:h-7" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="bg-amber-400 text-gray-900 font-extrabold text-[10px] uppercase tracking-widest px-2.5 py-0.5 rounded-full">
-                Limited Time Offer
-              </span>
-              <span className="text-xs font-semibold text-emerald-200">New & Existing Users</span>
-            </div>
-            <h2 className="text-lg sm:text-xl md:text-2xl font-black mt-1 leading-snug">
-              Introductory Offer: 14 Days FREE Trial + 20% Discount
+      {/* ─── SECTION 1: VALUE BANNER ("peace of mind vs. a cheat meal") ─── */}
+      <div className="rounded-[28px] bg-gradient-to-br from-[#e6f3ee] via-[#f4f8f1] to-[#fbf1e3] border border-[#d5e6dc] shadow-lg p-5 sm:p-7 md:p-9 relative overflow-hidden">
+        <div className="flex flex-col md:flex-row items-center gap-5 md:gap-8">
+          <div className="min-w-0 flex-1">
+            <h2 className="text-2xl sm:text-3xl md:text-4xl font-black leading-tight text-[#14201a]">
+              Investing in your peace of mind costs less than your next cheat meal!
             </h2>
-            <p className="text-xs text-emerald-100/80 mt-1 max-w-xl">
-              Experience full premium access for 14 days with zero commitment. Upgrade now to save an extra 20% on all annual subscription plans!
+            <p className="text-lg sm:text-xl mt-3 text-[#22331b]">You read it right!</p>
+            <p className="text-sm sm:text-base mt-3 text-[#33442a] leading-7 max-w-xl">
+              Get full access to our mental wellness plan for an entire <strong>MONTH</strong> for less than the price of a single <strong>BURGER</strong>. Want even better value?{" "}
+              <strong className="text-[#e0584f]">SAVE AN EXTRA 10%</strong> when you switch to our yearly plan!
             </p>
           </div>
+          <div className="text-[96px] sm:text-[128px] md:text-[160px] leading-none select-none drop-shadow-lg" aria-hidden="true">🍔</div>
         </div>
 
-        <button
-          onClick={() => handleCycleChange("annual")}
-          className="relative z-10 w-full md:w-auto justify-center min-h-[44px] px-6 py-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-amber-500 hover:from-amber-500 hover:to-amber-600 text-gray-900 font-black text-xs uppercase tracking-wider transition-all shadow-md flex items-center gap-2 flex-shrink-0"
-        >
-          <FiStar className="fill-gray-900" size={14} />
-          Claim Offer
-        </button>
+        <div className="mt-6 flex flex-col items-center text-center gap-3">
+          <p className="text-2xl sm:text-3xl font-black text-[#2f6f7a]">Invest in yourself.</p>
+          <button
+            type="button"
+            onClick={() => {
+              handleCycleChange("annual");
+              document.getElementById("subscription-plans")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className="min-h-[48px] px-8 py-3 rounded-full bg-[#2f7f8c] hover:bg-[#276b76] text-white font-bold text-sm sm:text-base shadow-md transition-all"
+          >
+            Subscribe Today
+          </button>
+        </div>
       </div>
 
       {/* ─── SECTION 2: ACTIVE SUBSCRIPTION RUNNING STATUS CARD ─── */}
@@ -371,7 +372,7 @@ const SubscriptionScreen = () => {
           <div className="p-3.5 sm:p-4 rounded-2xl bg-[#fbfdfa] border border-[#e8efe3] min-w-0">
             <p className="text-[10px] font-bold text-gray-400 uppercase tracking-wider">Billing Running Cycle</p>
             <p className="text-sm sm:text-base font-black text-[#22331b] mt-1 capitalize">{billingCycle} Billing</p>
-            <span className="text-[11px] text-gray-500 font-medium">${activePrice} / month</span>
+            <span className="text-[11px] text-gray-500 font-medium">{format(activePrice)} / month</span>
           </div>
 
           <div className="p-4 rounded-2xl bg-[#fbfdfa] border border-[#e8efe3]">
@@ -568,7 +569,7 @@ const SubscriptionScreen = () => {
       */}
 
       {/* ─── SECTION 4: MONTHLY & YEARLY SUBSCRIPTION PLANS WITH RUNNING STATUS ─── */}
-      <div className="space-y-6 pt-4">
+      <div id="subscription-plans" className="space-y-6 pt-4">
         
         {/* Billing Switcher Toggle */}
         <div className="flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 bg-white p-4 rounded-2xl border border-[#dde8d5] shadow-sm">
@@ -577,6 +578,37 @@ const SubscriptionScreen = () => {
             <p className="text-xs text-gray-500 mt-0.5">
               Select your preferred billing cycle to view current running status and options.
             </p>
+          </div>
+
+          <div className="relative shrink-0 self-start sm:self-center">
+            <button
+              type="button"
+              onClick={() => setCurrencyOpen((o) => !o)}
+              aria-haspopup="listbox"
+              aria-expanded={currencyOpen}
+              aria-label="Choose currency"
+              className="min-h-[40px] inline-flex items-center gap-2 px-4 rounded-full bg-[#fdf9ee] border border-[#e8dcb8] text-sm font-black text-[#22331b] cursor-pointer"
+            >
+              <FiGlobe size={15} className="text-[#7d9667]" />
+              {currency} {currencies.find((c) => c.code === currency)?.symbol}
+              {currencyOpen ? <FiChevronUp size={14} /> : <FiChevronDown size={14} />}
+            </button>
+            {currencyOpen && (
+              <ul role="listbox" aria-label="Currency" className="absolute z-30 mt-2 w-64 rounded-2xl bg-white border border-[#e1eadb] shadow-xl p-1.5">
+                {currencies.map((c) => (
+                  <li key={c.code} role="option" aria-selected={c.code === currency}>
+                    <button
+                      type="button"
+                      onClick={() => { setCurrency(c.code); setCurrencyOpen(false); }}
+                      className={`w-full min-h-[40px] flex items-center justify-between gap-2 px-3 rounded-xl text-sm text-left cursor-pointer ${c.code === currency ? "bg-[#eef3e8] font-black text-[#29401f]" : "font-semibold text-[#3d4f35] hover:bg-[#f6f9f3]"}`}
+                    >
+                      <span>{c.code} ({c.symbol}) – {c.label}</span>
+                      {c.code === currency && <FiCheck size={15} className="text-[#547343]" />}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-3 bg-[#f0f4ed] p-1.5 sm:p-2 rounded-full border border-[#7d9667]/20 shrink-0" role="group" aria-label="Billing cycle">
@@ -643,7 +675,7 @@ const SubscriptionScreen = () => {
                   {/* Price */}
                   <div className="p-4 rounded-2xl bg-gray-50 border border-gray-100 flex flex-wrap items-center justify-between gap-2 mb-5">
                     <div>
-                      <span className="text-2xl sm:text-3xl font-black text-[#22331b]">${price}</span>
+                      <span className="text-2xl sm:text-3xl font-black text-[#22331b]">{format(price)}</span>
                       <span className="text-xs font-bold text-gray-400 ml-1">/ month</span>
                     </div>
                     <span className="text-[10px] font-black uppercase tracking-wider text-[#7d9667] bg-[#eef6ea] px-2.5 py-1 rounded-md border border-[#7d9667]/10">

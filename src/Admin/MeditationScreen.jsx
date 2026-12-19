@@ -900,7 +900,6 @@ const MeditationScreen = () => {
               <div className="flex items-center justify-between text-[11px] font-bold text-white/60 mb-1.5">
                 <span>0%</span>
                 <span className="text-[#a8c896] font-extrabold">{Math.round(progress)}%</span>
-                <span>100%</span>
               </div>
               <div
                 className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-inner"
@@ -1111,7 +1110,7 @@ const MeditationScreen = () => {
               : "bg-white text-gray-400 hover:text-[#7d9667]"
               }`}
           >
-            {isPremium() ? "Custom" : "🔒 Custom"}
+            {isPremium() ? "Custom" : <><span aria-hidden="true">🔒</span> Custom</>}
           </button>
           </div>
         </div>

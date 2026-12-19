@@ -3,9 +3,9 @@ const TIER_KEY = "mentalswasthya_subscription_tier";
 
 export const getTier = () => {
   try {
-    return localStorage.getItem(TIER_KEY) || "pro";
+    return localStorage.getItem(TIER_KEY) || "free";
   } catch (e) {
-    return "pro";
+    return "free";
   }
 };
 

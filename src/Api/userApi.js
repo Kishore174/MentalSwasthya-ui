@@ -2,7 +2,8 @@ import { axiosInstance } from "./config";
 
 // GET PROFILE
 export const getUserProfile = () => {
-  return axiosInstance.get("/user/profile");
+  // _ busts any cache in front of the server so saved settings (like the reminder time) always show up
+  return axiosInstance.get("/user/profile", { params: { _: Date.now() } });
 };
 
 // UPDATE PROFILE
@@ -25,6 +26,6 @@ export const uploadProfilePhoto = (file) => {
 };
 
 // DELETE ACCOUNT (permanent; password re-confirmation required)
-export const deleteAccount = (password) => {
-  return axiosInstance.delete("/user/account", { data: { password } });
+export const deleteAccount = (password, feedback = {}) => {
+  return axiosInstance.delete("/user/account", { data: { password, ...feedback } });
 };

@@ -21,6 +21,8 @@ import {
 } from "../Api/breathingApi";
 import { axiosInstance } from "../Api/config";
 import { playBell } from "../utils/audioUtils";
+import { getTodayProgress } from "../utils/dailyProgress";
+import { getInviteLink } from "../utils/referral";
 
 // Progress Circle Helper Component matching breathing UI
 const ProgressShapeCircle = ({
@@ -93,7 +95,7 @@ const SilentMeditationScreen = () => {
   // Trackers for logs summary
   const [intentionStatus, setIntentionStatus] = useState("0 completed");
   const [breathingStatus, setBreathingStatus] = useState("0 min");
-  const [medMinutes, setMedMinutes] = useState(0);
+  const [, setMedMinutes] = useState(0);
   const [totalPlayMinutes, setTotalPlayMinutes] = useState(0);
   const [affPlays, setAffPlays] = useState([]);
   const [historyCount, setHistoryCount] = useState(0);
@@ -387,8 +389,9 @@ const SilentMeditationScreen = () => {
     resetLocalSession();
   };
 
-  const handleShare = () => {
-    const shareMessage = `Hey, \nI came across the "Mental Swasthya" platform, that offers a variety of wellness tools which truly helps you to find peace of mind. \n\nIt is simple, helpful, and perfect for daily relaxation.\n\nI hope you enjoy using it!\n\nClick the below link to register\nhttps://mentalswasthya.com/`;
+  const handleShare = async () => {
+    const inviteLink = await getInviteLink();
+    const shareMessage = `Hey, \nI came across the "Mental Swasthya" platform, that offers a variety of wellness tools which truly helps you to find peace of mind. \n\nIt is simple, helpful, and perfect for daily relaxation.\n\nI hope you enjoy using it!\n\nClick the below link to register\n${inviteLink}`;
 
     if (navigator.share) {
       navigator.share({
@@ -405,7 +408,8 @@ const SilentMeditationScreen = () => {
 
   // 1. Session Completed Layout
   if (medCompleted) {
-    const med1Status = medMinutes > 0 ? `${medMinutes} min` : "0 min";
+    // Today's guided + silent meditation (the silent session was already saved locally on completion)
+    const med1Status = getTodayProgress().meditation1;
     const med2Status = totalPlayMinutes > 0 ? `${totalPlayMinutes} min` : "0 min";
     const affirmationStatus = affPlays.length > 0 ? `${affPlays.length} done` : "0 done";
 

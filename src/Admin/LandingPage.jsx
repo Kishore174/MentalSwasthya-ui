@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { 
   FiArrowRight, 
@@ -25,9 +26,11 @@ import {
   FiPhone,
   FiMapPin,
   FiMenu,
-  FiX
+  FiX,
+  FiBriefcase
 } from "react-icons/fi";
 import toast from "react-hot-toast";
+import { axiosInstance } from "../Api/config";
 import loginicon from "../Assets/logo.jpg";
 import hero1 from "../Assets/landing_hero_new/hero1.jpg";
 import hero2 from "../Assets/landing_hero_new/hero2.jpg";
@@ -186,57 +189,73 @@ const LandingPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Customer Reviews Carousel state for Our Community
-  const communityReviews = [
+  // PLACEHOLDER names — replace with real members' names (or manage them from Admin → Member Stories)
+  const defaultReviews = [
     {
       id: 1,
-      name: "MentalSwasthya Member",
+      name: "Priya S.",
       role: "Silent Meditation Bubble",
       rating: 4.9,
       review: "The Silent Meditation Bubble offers a perfect sanctuary during a hectic schedule. It is an invaluable tool that I turn to whenever I feel overwhelmed by heavy workloads, providing instant calm and clarity right when I need it most."
     },
     {
       id: 2,
-      name: "MentalSwasthya Member",
+      name: "Rahul M.",
       role: "Daily Intentions & Breathing",
       rating: 5.0,
       review: "Since adding Mental Swasthya to my daily routine, my mornings look completely different. The daily intention setting and regulated breathing give me so much clarity before kicking off the day. 🧘‍♂️✨"
     },
     {
       id: 3,
-      name: "MentalSwasthya Member",
+      name: "Ananya K.",
       role: "Streak Freeze",
       rating: 4.9,
       review: "I love that, Mental Swasthya understands real life. The streak freeze feature has completely removed the anxiety of maintaining a daily habit, letting me take a guilt-free rest when I need it without losing my momentum. It makes building a routine feel supportive, not stressful."
     },
     {
       id: 4,
-      name: "MentalSwasthya Member",
+      name: "Vikram R.",
       role: "Guided Meditations",
       rating: 5.0,
       review: "Mental Swasthya’s guided meditations are my ultimate reset button. 🧘‍♂️ Whenever stress or anxiety hits, these sessions effectively help me ground myself and restore my peace of mind. Best mental health investment!"
     },
     {
       id: 5,
-      name: "MentalSwasthya Member",
+      name: "Sneha P.",
       role: "Milestone Achievements",
       rating: 4.9,
       review: "The milestone achievements are brilliantly designed alongside the streak freeze feature. This combination creates a highly rewarding system that genuinely motivates me to push my limits, while still allowing for healthy, guilt-free rest."
     },
     {
       id: 6,
-      name: "MentalSwasthya Member",
+      name: "Arjun D.",
       role: "Gift Cards",
       rating: 5.0,
       review: "The perfect gift for a loved one. I gave my sister a 6-month mental wellness card, and it’s been a total hit. She found it super easy to register and is praising the platform's wellness tools and intuitive, friendly user interface. Highly recommend gifting this!"
     },
     {
       id: 7,
-      name: "MentalSwasthya Member",
+      name: "Meera N.",
       role: "Affirmation Tracks",
       rating: 5.0,
       review: "The affirmation tracks have become my go-to tool for emotional resilience. Whenever I experience low moments, these tracks effectively elevate my mood and rebuild my confidence. It is a wonderfully supportive and uplifting feature."
     },
   ];
+
+  // Member stories & reviews are managed from the admin panel; fall back to the built-in ones
+  const [apiReviews, setApiReviews] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    axiosInstance.get("/reviews")
+      .then((res) => {
+        const list = res?.data?.data?.reviews || [];
+        if (alive && Array.isArray(list)) setApiReviews(list);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const communityReviews = apiReviews.length ? apiReviews : defaultReviews;
+
 
   const curatedArticles = [
     {
@@ -334,6 +353,56 @@ const LandingPage = () => {
     navigate("/login");
   };
 
+  // ─── Corporate enquiry (saved for the admin panel's Corporate Enquiries page, notifies support
+  // and emails an automatic acknowledgement to the sender) ───
+  const emptyEnquiry = { name: "", company: "", phone: "", teamSize: "", email: "", country: "" };
+  const [enquiryOpen, setEnquiryOpen] = useState(false);
+  const [enquiry, setEnquiry] = useState(emptyEnquiry);
+  const [enquirySending, setEnquirySending] = useState(false);
+  const [enquiryDone, setEnquiryDone] = useState(false);
+  const setEnq = (k) => (e) => setEnquiry((prev) => ({ ...prev, [k]: e.target.value }));
+  const closeEnquiry = () => { if (!enquirySending) { setEnquiryOpen(false); setEnquiryDone(false); } };
+
+  useEffect(() => {
+    if (!enquiryOpen) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e) => { if (e.key === "Escape") closeEnquiry(); };
+    window.addEventListener("keydown", onKey);
+    return () => { document.body.style.overflow = prev; window.removeEventListener("keydown", onKey); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enquiryOpen, enquirySending]);
+
+  const handleEnquirySubmit = async (e) => {
+    e.preventDefault();
+    const f = enquiry;
+    if (!f.name.trim() || !f.company.trim() || !f.phone.trim() || !f.teamSize || !f.email.trim() || !f.country) {
+      toast.error("Please fill in all the fields.");
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) {
+      toast.error("Please enter a valid email address.");
+      return;
+    }
+    setEnquirySending(true);
+    try {
+      await axiosInstance.post("/support/corporate-enquiry", {
+        name: f.name.trim(),
+        company: f.company.trim(),
+        phone: f.phone.trim(),
+        email: f.email.trim(),
+        teamSize: f.teamSize,
+        country: f.country,
+      });
+      setEnquiryDone(true);
+      setEnquiry(emptyEnquiry);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Could not send your enquiry. Please try again.");
+    } finally {
+      setEnquirySending(false);
+    }
+  };
+
   const copyReferralCode = async () => {
     const link = `${window.location.origin}/login`;
     const text = `Hey,\nI came across the "Mental Swasthya" platform, which offers wellness tools that truly help you find peace of mind. Register using the link below and get 14 days free!\n\n${link}`;
@@ -358,7 +427,7 @@ const LandingPage = () => {
     { label: "Why Wellness", id: "why-wellness" },
     { label: "Tools", id: "tools" },
     { label: "Features", id: "features" },
-    { label: "Offer", id: "offer" },
+    { label: "Sign-up / Enquiry", id: "offer" },
     { label: "Community", id: "community" },
     { label: "Contact", id: "contact" }
   ];
@@ -576,6 +645,7 @@ const LandingPage = () => {
                   color: item.id === activeTab ? "#a8c896" : "rgba(168,200,150,0.5)",
                   borderBottom: item.id === activeTab ? "1.5px solid #a8c896" : "none",
                   paddingBottom: 4,
+                  whiteSpace: "nowrap",
                   transition: "all 0.25s",
                 }}
               >
@@ -1096,6 +1166,13 @@ const LandingPage = () => {
             margin: "0 auto 60px"
           }} className="promo-section">
             
+            {/* Label matching the "For Corporates" card below */}
+            <div style={{ background: "#fdf6f0", padding: "32px 24px 0", textAlign: "center" }}>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", color: "#d36a3d", textTransform: "uppercase" }}>
+                For Individuals
+              </span>
+            </div>
+
             {/* Promo Banner Top (Special Offer) */}
             <div style={{
               background: "linear-gradient(135deg, #fdf6f0 0%, #fffdfc 100%)",
@@ -1171,7 +1248,7 @@ const LandingPage = () => {
                   Spread love, Get rewarded!
                 </h4>
                 <p style={{ fontSize: 12.5, color: "#6e5d57", lineHeight: 1.6 }}>
-                  If your loved ones register using your shared link, you will get an additional <strong style={{ color: "#d36a3d" }}>1 more month</strong> subscription absolutely free (for 3 successful registrations).
+                  If your loved ones register using your shared link, you will get <strong style={{ color: "#d36a3d" }}>1 month</strong> subscription absolutely free (for 3 successful registrations).
                 </p>
               </div>
 
@@ -1209,6 +1286,121 @@ const LandingPage = () => {
 
             </div>
 
+          </section>
+        </Reveal>
+
+        {/* ─── CORPORATE: Invest in your team's mental well-being ─── */}
+        <Reveal>
+          <section id="corporate" style={{
+            background: "linear-gradient(135deg, #f1f7f4 0%, #ffffff 100%)",
+            border: "1.5px solid #cfe0d6",
+            borderRadius: 32,
+            overflow: "hidden",
+            margin: "0 auto 60px",
+            maxWidth: 820,
+            boxShadow: "0 15px 45px rgba(47,94,98,0.08)",
+          }}>
+            <div style={{ padding: "48px 40px", textAlign: "center" }}>
+              <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.18em", color: "#2f5e62", textTransform: "uppercase" }}>
+                For Corporates
+              </span>
+              <h3 style={{
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: "clamp(1.9rem, 4vw, 2.8rem)", fontWeight: 600,
+                color: "#1f4a4f", letterSpacing: "-0.02em", lineHeight: 1.15, margin: "10px 0 14px",
+              }}>
+                Invest in Your Team’s Mental Well-Being
+              </h3>
+              <p style={{ fontSize: 15, color: "#4b6468", lineHeight: 1.7, maxWidth: 560, margin: "0 auto" }}>
+                Gift your employees access to our comprehensive mental wellness hub—designed to boost resilience, reduce burnout, and build a healthier workplace.
+              </p>
+              <button
+                type="button"
+                onClick={() => { setEnquiryOpen(true); setEnquiryDone(false); }}
+                aria-haspopup="dialog"
+                style={{
+                  marginTop: 26, background: "#1f4a4f", color: "#ffffff", border: "none",
+                  padding: "14px 36px", borderRadius: 14, fontSize: 14, fontWeight: 600,
+                  letterSpacing: "0.04em", cursor: "pointer",
+                  boxShadow: "0 6px 18px rgba(31,74,79,0.25)",
+                }}
+              >
+                Enquiry
+              </button>
+            </div>
+
+            {enquiryOpen && createPortal(
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="corporate-enquiry-title"
+                onClick={(e) => { if (e.target === e.currentTarget) closeEnquiry(); }}
+                style={{ position: "fixed", inset: 0, zIndex: 9999, background: "rgba(10,20,8,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 12, overflowY: "auto" }}
+              >
+                <div style={{ position: "relative", width: "100%", maxWidth: 720, maxHeight: "96vh", overflowY: "auto", background: "linear-gradient(180deg, #f9fcf6 0%, #eef5e8 100%)", border: "1.5px solid #7d9667", borderRadius: 28, boxShadow: "0 30px 80px rgba(0,0,0,0.35)" }}>
+                  <button type="button" onClick={closeEnquiry} aria-label="Close"
+                    style={{ position: "absolute", top: 14, right: 14, background: "transparent", border: "none", cursor: "pointer", color: "#6b7f63" }}>
+                    <FiX size={22} />
+                  </button>
+
+                  <div style={{ textAlign: "center", padding: "32px 24px 20px", borderBottom: "1px solid #dde7d6" }}>
+                    <div style={{ width: 64, height: 64, margin: "0 auto 14px", borderRadius: 18, background: "linear-gradient(135deg, #7d9667 0%, #526543 100%)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 10px 22px rgba(82,101,67,0.35)" }}>
+                      <FiBriefcase size={28} />
+                    </div>
+                    <h4 id="corporate-enquiry-title" style={{ fontSize: "clamp(1.5rem, 4vw, 2.2rem)", fontWeight: 600, color: "#1a2416", letterSpacing: "0.01em", textTransform: "uppercase" }}>
+                      Corporate Enquiry
+                    </h4>
+                    <p style={{ fontSize: 14, color: "#6b7f63", marginTop: 6 }}>Partner with us for tailored team solutions</p>
+                  </div>
+
+                  {enquiryDone ? (
+                    <div style={{ textAlign: "center", padding: "36px 28px 40px" }}>
+                      <h4 style={{ fontSize: "1.4rem", fontWeight: 600, color: "#1a2416", marginBottom: 8 }}>Thank you for your enquiry</h4>
+                      <p style={{ fontSize: 14, color: "#6b7f63", lineHeight: 1.7 }}>
+                        We have received your details and sent an acknowledgement to your email. Our team will get back to you shortly.
+                      </p>
+                      <button type="button" onClick={closeEnquiry}
+                        style={{ marginTop: 20, background: "#1a2416", color: "#fff", border: "none", padding: "12px 32px", borderRadius: 14, fontSize: 14, fontWeight: 600, cursor: "pointer" }}>
+                        Close
+                      </button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleEnquirySubmit} noValidate style={{ padding: "24px 28px 30px" }}>
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 18 }}>
+                        {[
+                          { k: "name", label: "Name", ph: "Your Full Name", type: "text", ac: "name" },
+                          { k: "company", label: "Company Name", ph: "Your Organization Name", type: "text", ac: "organization" },
+                          { k: "phone", label: "Mobile Number", ph: "Your Contact Number", type: "tel", ac: "tel" },
+                          { k: "teamSize", label: "No. of Employees", ph: "Select Size", select: ["1-10", "11-50", "51-200", "201-500", "501-1000", "1000+"] },
+                          { k: "email", label: "Email ID", ph: "Your Work Email", type: "email", ac: "email" },
+                          { k: "country", label: "Country Name", ph: "Select Country", select: ["India", "United States", "United Kingdom", "United Arab Emirates", "Singapore", "Australia", "Canada", "Germany", "Other"] },
+                        ].map((fld) => {
+                          const base = { width: "100%", padding: "14px 14px", borderRadius: 12, border: "1px solid #d5e3cb", background: "#ffffff", fontSize: 16, color: "#1a2416", outline: "none", boxShadow: "0 1px 3px rgba(0,0,0,0.04)" };
+                          return (
+                            <label key={fld.k} style={{ display: "grid", gap: 8, fontSize: 15, fontWeight: 500, color: "#1a2416" }}>
+                              {fld.label}
+                              {fld.select ? (
+                                <select value={enquiry[fld.k]} onChange={setEnq(fld.k)} style={{ ...base, color: enquiry[fld.k] ? "#1a2416" : "#6b7f63" }}>
+                                  <option value="">{fld.ph}</option>
+                                  {fld.select.map((o) => <option key={o} value={o}>{o}</option>)}
+                                </select>
+                              ) : (
+                                <input type={fld.type} value={enquiry[fld.k]} onChange={setEnq(fld.k)} placeholder={fld.ph} autoComplete={fld.ac} style={base} />
+                              )}
+                            </label>
+                          );
+                        })}
+                      </div>
+                      <button type="submit" disabled={enquirySending}
+                        style={{ width: "100%", marginTop: 26, background: "#1a2416", color: "#fff", border: "none", padding: "16px 0", borderRadius: 18, fontSize: 15, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", cursor: "pointer", boxShadow: "0 10px 24px rgba(82,101,67,0.35)", opacity: enquirySending ? 0.6 : 1 }}>
+                        {enquirySending ? "Sending..." : "Submit Enquiry"}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>,
+              document.body
+            )}
           </section>
         </Reveal>
 
@@ -1557,10 +1749,10 @@ const LandingPage = () => {
                     {/* Reviewer Name & Role */}
                     <div>
                       <h4 style={{ fontSize: 20, fontWeight: 800, color: "#ffffff", marginBottom: 4, letterSpacing: "-0.01em" }}>
-                        {communityReviews[reviewIndex].name}
+                        {(communityReviews[reviewIndex] || communityReviews[0]).name}
                       </h4>
                       <p style={{ fontSize: 13, color: "#a8c896", fontWeight: 600 }}>
-                        {communityReviews[reviewIndex].role}
+                        {(communityReviews[reviewIndex] || communityReviews[0]).role}
                       </p>
                     </div>
 
@@ -1576,10 +1768,10 @@ const LandingPage = () => {
                         borderRadius: 99
                       }}>
                         <span style={{ color: "#fbbf24", fontSize: 15, letterSpacing: "2px" }}>
-                          {"★".repeat(Math.round(communityReviews[reviewIndex].rating))}
+                          {"★".repeat(Math.round((communityReviews[reviewIndex] || communityReviews[0]).rating))}
                         </span>
                         <span style={{ fontSize: 12, fontWeight: 800, color: "#fbbf24" }}>
-                          {communityReviews[reviewIndex].rating.toFixed(1)} Rating
+                          {(communityReviews[reviewIndex] || communityReviews[0]).rating.toFixed(1)} Rating
                         </span>
                       </div>
 
@@ -1597,7 +1789,7 @@ const LandingPage = () => {
                     paddingLeft: 20,
                     margin: 0
                   }}>
-                    "{communityReviews[reviewIndex].review}"
+                    "{(communityReviews[reviewIndex] || communityReviews[0]).review}"
                   </p>
                 </div>
 

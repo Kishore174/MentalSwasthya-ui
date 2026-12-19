@@ -234,8 +234,8 @@ const DailyXpCard = ({ counts }) => {
 
       <div className="relative flex flex-wrap items-end justify-between gap-3 pb-4 border-b border-[#e8efe3]">
         <div className="min-w-0">
-          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7d9667]">MentalSwasthya • Daily XP</span>
-          <h2 className="text-lg sm:text-xl font-black tracking-tight mt-0.5 text-[#22331b]">TODAY'S XP BREAKDOWN</h2>
+          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-[#7d9667]">Progress Points</span>
+          <h2 className="text-lg sm:text-xl font-black tracking-tight mt-0.5 text-[#22331b]">XP Categorization</h2>
         </div>
       </div>
 
@@ -366,6 +366,13 @@ const MilestoneShieldBadge = ({ badgeType, achieved }) => {
       badgeNum: "60",
       icon: "💿"
     },
+    emerald: {
+      shieldBorder: "#10b981",
+      bgGrad: "from-emerald-950/60 to-green-950/80",
+      subLabel: "75",
+      badgeNum: "75",
+      icon: "🔷"
+    },
     diamond: {
       shieldBorder: "#3b82f6",
       bgGrad: "from-blue-950/60 to-slate-950/80",
@@ -383,8 +390,8 @@ const MilestoneShieldBadge = ({ badgeType, achieved }) => {
         <svg viewBox="0 0 64 74" className="absolute inset-0 w-full h-full overflow-visible">
           <defs>
             <linearGradient id={`ringGrad-${badgeType}`} x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={badgeType === 'bronze' ? '#f59e0b' : badgeType === 'silver' ? '#cbd5e1' : badgeType === 'gold' ? '#fde047' : badgeType === 'platinum' ? '#67e8f9' : '#60a5fa'} />
-              <stop offset="100%" stopColor={badgeType === 'bronze' ? '#78350f' : badgeType === 'silver' ? '#475569' : badgeType === 'gold' ? '#b45309' : badgeType === 'platinum' ? '#0e7490' : '#1e40af'} />
+              <stop offset="0%" stopColor={badgeType === 'bronze' ? '#f59e0b' : badgeType === 'silver' ? '#cbd5e1' : badgeType === 'gold' ? '#fde047' : badgeType === 'platinum' ? '#67e8f9' : badgeType === 'emerald' ? '#6ee7b7' : '#60a5fa'} />
+              <stop offset="100%" stopColor={badgeType === 'bronze' ? '#78350f' : badgeType === 'silver' ? '#475569' : badgeType === 'gold' ? '#b45309' : badgeType === 'platinum' ? '#0e7490' : badgeType === 'emerald' ? '#047857' : '#1e40af'} />
             </linearGradient>
           </defs>
 
@@ -423,6 +430,7 @@ const MilestoneAchievementsCard = () => {
     { target: 30, badgeType: "silver", level: 2, times: 5.0, color: "from-slate-400 via-slate-300 to-slate-200", glow: "rgba(148, 163, 184, 0.4)", statusText: "ACHIEVED", countText: "5 TIMES", achieved: true },
     { target: 45, badgeType: "gold", level: 1, times: 2.0, color: "from-amber-500 via-yellow-400 to-amber-300", glow: "rgba(251, 191, 36, 0.4)", statusText: "ACHIEVED", countText: "2 TIMES", achieved: true },
     { target: 60, badgeType: "platinum", level: 60, times: 1.0, color: "from-teal-500 via-cyan-400 to-teal-300", glow: "rgba(6, 182, 212, 0.4)", statusText: "ACHIEVED", countText: "1 TIMES", achieved: true },
+    { target: 75, badgeType: "emerald", level: 75, times: 0, color: "from-gray-300 to-gray-400", glow: "rgba(0,0,0,0)", statusText: "NOT ACHIEVED", countText: "YET", achieved: false },
     { target: 90, badgeType: "diamond", level: 90, times: 0, color: "from-gray-300 to-gray-400", glow: "rgba(0,0,0,0)", statusText: "NOT ACHIEVED", countText: "YET", achieved: false },
   ];
 
@@ -447,13 +455,7 @@ const MilestoneAchievementsCard = () => {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 relative z-10 mb-4 sm:mb-8">
         <div>
-          <span className={`text-[10px] font-black uppercase tracking-[0.2em] ${isDark ? "text-slate-400" : "text-[#7d9667]"
-            }`}>MentalSwasthya • Rewards</span>
-          <h2 className={`text-xl sm:text-2xl md:text-3xl font-black tracking-wide sm:tracking-wider uppercase break-words ${isDark ? "text-[#38bdf8] drop-shadow-[0_2px_10px_rgba(56,189,248,0.3)]" : "text-[#22331b]"
-            }`}>
-            MILESTONE ACHIEVEMENTS
-          </h2>
-          <p className={`text-[11px] sm:text-xs font-bold uppercase tracking-[0.08em] sm:tracking-[0.14em] mt-1 ${isDark ? "text-slate-400" : "text-[#66785c]"
+          <p className={`text-[11px] sm:text-xs font-bold uppercase tracking-[0.08em] sm:tracking-[0.14em] ${isDark ? "text-slate-400" : "text-[#66785c]"
             }`}>
             SUMMARY OF MILESTONES REACHED
           </p>
@@ -506,7 +508,7 @@ const MilestoneAchievementsCard = () => {
           </div>
 
           {/* Milestone Bars: height = streak days of the milestone */}
-          <div className="absolute inset-0 grid grid-cols-5 gap-1.5 sm:gap-2 md:gap-6 px-1.5 sm:px-2 md:px-6">
+          <div className="absolute inset-0 grid grid-cols-6 gap-1.5 sm:gap-2 md:gap-6 px-1.5 sm:px-2 md:px-6">
             {milestoneData.map((item, index) => {
               const heightPct = Math.min(100, (item.target / maxY) * 100);
 
@@ -537,7 +539,7 @@ const MilestoneAchievementsCard = () => {
         </div>
 
         {/* X axis: only the number of times each milestone was achieved */}
-        <div className="grid grid-cols-5 gap-1.5 sm:gap-2 md:gap-6 px-1.5 sm:px-2 md:px-6 mt-2">
+        <div className="grid grid-cols-6 gap-1.5 sm:gap-2 md:gap-6 px-1.5 sm:px-2 md:px-6 mt-2">
           {milestoneData.map((item, index) => (
             <div
               key={index}
@@ -955,7 +957,7 @@ const Dashboard = () => {
               Your wellness dashboard
             </h1>
             <p className="text-sm text-[#66785c] mt-2 max-w-2xl leading-6">
-              Review your breathing practice, track completed sessions, and filter statistics by period.
+              Track the progress of your wellness tools practice, review your application usage time, your streak status, XP/Streak achievements, and filter statistics by period.
             </p>
           </div>
 

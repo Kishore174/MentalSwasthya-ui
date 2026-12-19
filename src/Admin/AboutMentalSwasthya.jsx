@@ -211,18 +211,6 @@ const AboutMentalSwasthya = () => {
                 MentalSwasthya
               </span>
             </div>
-            <div className="ams-nav-badge" style={{
-              display: "flex", alignItems: "center", gap: 7,
-              flexShrink: 0, whiteSpace: "nowrap",
-              borderRadius: 99,
-              background: "rgba(125,150,103,0.12)",
-              border: "0.5px solid rgba(168,200,150,0.2)",
-            }}>
-              <span style={{ flexShrink: 0, width: 6, height: 6, borderRadius: "50%", background: "#4ade80", boxShadow: "0 0 8px rgba(74,222,128,0.6)" }} />
-              <span className="ams-nav-badge-text" style={{ fontSize: 10, fontWeight: 600, textTransform: "uppercase", color: "rgba(168,200,150,0.55)" }}>
-                First Time Guide
-              </span>
-            </div>
           </div>
         )}
 
@@ -553,17 +541,15 @@ const AboutMentalSwasthya = () => {
         <Reveal>
           <div className="ams-cta" style={{
             display: "flex",
-            justifyContent: "space-between", flexWrap: "wrap",
+            justifyContent: isEmbedded ? "space-between" : "center", flexWrap: "wrap",
             gap: 32,
             borderRadius: 24,
             background: "#ffffff",
             border: "1.5px solid #e2eadc",
             boxShadow: "0 4px 24px rgba(22,35,20,0.06)",
           }}>
-            <div>
-              <p style={{ fontSize: 10, fontWeight: 600, letterSpacing: "0.2em", textTransform: "uppercase", color: "#9aab8d", marginBottom: 10 }}>
-                {isEmbedded ? "Jump back into practice" : "This page appears only on first sign-in"}
-              </p>
+            {/* Heading shown only in the embedded version; the standalone page goes straight to the button */}
+            {isEmbedded && <div>
               <h4 style={{
                 fontFamily: "'Cormorant Garamond', serif",
                 fontSize: "clamp(1.6rem, 3vw, 2.4rem)", fontWeight: 600,
@@ -572,7 +558,7 @@ const AboutMentalSwasthya = () => {
                 {isEmbedded ? "Ready to start your" : "Ready to begin your"}<br />
                 <em style={{ fontStyle: "italic", color: "#7d9667" }}>{isEmbedded ? "daily breathing practice?" : "wellness journey?"}</em>
               </h4>
-            </div>
+            </div>}
 
             <button
               type="button"
@@ -608,7 +594,7 @@ const AboutMentalSwasthya = () => {
               onMouseDown={(e) => { e.currentTarget.style.transform = "scale(0.97)"; }}
               onMouseUp={(e) => { e.currentTarget.style.transform = "translateY(-2px) scale(1.02)"; }}
             >
-              {isEmbedded ? "Explore Breathing Exercises" : "Continue to Dashboard"}
+              {isEmbedded ? "Explore Breathing Exercises" : "Back to the Dashboard"}
               <span style={{
                 display: "flex", alignItems: "center", justifyContent: "center",
                 width: 28, height: 28, borderRadius: "50%",

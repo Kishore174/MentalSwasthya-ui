@@ -11,6 +11,7 @@ import {
   FiChevronDown,
   FiAward,
   FiCreditCard,
+  FiGift,
   FiX,
   FiCheck,
   FiHeart,
@@ -19,6 +20,14 @@ import {
 } from 'react-icons/fi';
 import { useAuth } from '../context/AuthContext';
 import { axiosInstance } from '../Api/config';
+
+// Relative photo paths from the API (e.g. /uploads/profiles/x.jpg) are served from the API origin
+const resolvePhotoUrl = (url) => {
+  if (!url) return '';
+  if (/^(https?:|data:|blob:)/.test(url)) return url;
+  const origin = (axiosInstance.defaults.baseURL || '').replace(/\/api\/?$/, '');
+  return `${origin}${url.startsWith('/') ? url : `/${url}`}`;
+};
 
 const formatRelativeTime = (dateString) => {
   if (!dateString) return 'Just now';
@@ -47,7 +56,7 @@ const routeTitles = {
   '/app/subscription': { title: 'Subscription Plans', subtitle: 'Unlock unlimited access to all features' },
   '/app/gift-cards': { title: 'Gift Cards', subtitle: 'Share the gift of mindfulness with loved ones' },
   '/app/contact': { title: 'Contact Support', subtitle: 'We are here to help and guide you' },
-  '/app/profile': { title: 'My Profile', subtitle: 'Manage your personal wellness settings and weekly off schedule' },
+  '/app/profile': { title: 'My Profile', subtitle: 'Manage your personal wellness settings and rest day schedule' },
   '/app/users': { title: 'User Management', subtitle: 'Manage application users and permissions' },
 };
 
@@ -59,17 +68,34 @@ const Header = ({ isSidebarOpen, setIsSidebarOpen }) => {
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  useEffect(() => { setAvatarFailed(false); }, [user?.avatar, user?.profileImage, user?.photoUrl]);
   const [notifications, setNotifications] = useState([]);
   const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
 
   const bellRef = useRef(null);
   const profileRef = useRef(null);
 
+  // IDs the user cleared. Kept on this device too, so they stay gone even if the server
+  // hasn't been updated with the delete endpoints yet.
+  const DISMISSED_KEY = 'ms_dismissed_notifications';
+  const getDismissed = () => {
+    try { return new Set(JSON.parse(localStorage.getItem(DISMISSED_KEY) || '[]')); } catch (e) { return new Set(); }
+  };
+  const addDismissed = (ids) => {
+    try {
+      const set = getDismissed();
+      ids.forEach((i) => set.add(i));
+      localStorage.setItem(DISMISSED_KEY, JSON.stringify([...set].slice(-500)));
+    } catch (e) { /* storage unavailable */ }
+  };
+
   const fetchNotifications = async () => {
     try {
       setIsLoadingNotifications(true);
       const res = await axiosInstance.get('/notifications');
-      const realList = res.data?.data?.notifications || [];
+      const dismissed = getDismissed();
+      const realList = (res.data?.data?.notifications || []).filter((item) => !dismissed.has(item._id));
       const formatted = realList.map((item) => ({
         id: item._id,
         title: item.title,
@@ -164,9 +190,27 @@ const Header = ({ isSidebarOpen, setIsSidebarOpen }) => {
     }
   };
 
-  const deleteNotification = (id, e) => {
+  const deleteNotification = async (id, e) => {
     e.stopPropagation();
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    addDismissed([id]);
+    if (typeof id === 'string' && id.length === 24) {
+      try {
+        await axiosInstance.delete(`/notifications/${id}`);
+      } catch (err) {
+        console.warn('Could not delete notification on the server:', err);
+      }
+    }
+  };
+
+  const clearAllNotifications = async () => {
+    addDismissed(notifications.map((n) => n.id));
+    setNotifications([]);
+    try {
+      await axiosInstance.delete('/notifications');
+    } catch (err) {
+      console.warn('Could not clear notifications on the server:', err);
+    }
   };
 
   const handleLogout = () => {
@@ -324,7 +368,7 @@ const Header = ({ isSidebarOpen, setIsSidebarOpen }) => {
                   <div className="shrink-0 p-1 sm:p-2 text-center bg-[#f9fbf8] border-t border-[#dde8d5]">
                     <button
                       type="button"
-                      onClick={() => setNotifications([])}
+                      onClick={clearAllNotifications}
                       className="min-h-[40px] sm:min-h-0 px-3 text-[11px] text-[#66785c] hover:text-red-600 transition-colors font-medium"
                     >
                       Clear all notifications
@@ -348,9 +392,10 @@ const Header = ({ isSidebarOpen, setIsSidebarOpen }) => {
               className="flex items-center gap-1.5 sm:gap-2.5 p-1 sm:p-1.5 pl-1.5 sm:pl-2 pr-2.5 sm:pr-3 min-h-[40px] sm:min-h-[44px] rounded-full bg-white hover:bg-[#eef6ea] border border-[#d5e3cb] transition-all duration-200 shadow-sm focus:outline-none active:scale-95 cursor-pointer"
               aria-label="User Profile Menu"
             >
-              {user?.avatar || user?.profileImage ? (
+              {(user?.avatar || user?.profileImage || user?.photoUrl) && !avatarFailed ? (
                 <img
-                  src={user.avatar || user.profileImage}
+                  src={resolvePhotoUrl(user.avatar || user.profileImage || user.photoUrl)}
+                  onError={() => setAvatarFailed(true)}
                   alt={user?.name || 'Profile'}
                   className="w-8 h-8 rounded-full object-cover border border-[#b8caa9]"
                   style={xpRing ? { boxShadow: `0 0 0 2px ${xpRing.color}` } : undefined}
@@ -424,6 +469,15 @@ const Header = ({ isSidebarOpen, setIsSidebarOpen }) => {
                   >
                     <FiCreditCard className="text-[#66785c] text-sm" />
                     <span>Subscription Plan</span>
+                  </Link>
+
+                  <Link
+                    to="/app/gift-cards"
+                    onClick={() => setIsProfileOpen(false)}
+                    className="flex items-center gap-2.5 px-3 py-2 min-h-[44px] sm:min-h-[36px] text-sm sm:text-xs font-medium text-[#3b4e31] hover:bg-[#f0f6ec] hover:text-[#29401f] rounded-xl transition-colors"
+                  >
+                    <FiGift className="text-[#66785c] text-sm" />
+                    <span>Buy a Gift Card</span>
                   </Link>
 
                   <Link

@@ -18,6 +18,8 @@ import {
   FiAlertTriangle,
   FiInfo,
   FiCalendar,
+  FiEdit2,
+  FiClock,
   FiX
 } from "react-icons/fi";
 import { FaFire } from "react-icons/fa";
@@ -35,7 +37,10 @@ const DAYS_OF_WEEK = [
   { id: "SUN", label: "Sun", full: "Sunday" },
 ];
 
-const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+// Top profile banner is hidden for now to see how the page looks without it; set to true to bring it back.
+const SHOW_PROFILE_BANNER = false;
+const MAX_REST_DAYS = 2;
+const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 
 // Relative photo paths from the API are served from the API origin
 const resolvePhotoUrl = (url) => {
@@ -92,9 +97,13 @@ const ProfileScreen = () => {
   const [weeklyInfoOpen, setWeeklyInfoOpen] = useState(false);
   const [deleteText, setDeleteText] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
+  const [deleteReason, setDeleteReason] = useState("");
+  const [deleteReasonOther, setDeleteReasonOther] = useState("");
   const [deleting, setDeleting] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [weeklyOff, setWeeklyOff] = useState(["SUN"]);
+  const [reminderEnabled, setReminderEnabled] = useState(true);
+  const [reminderTime, setReminderTime] = useState("21:00");
 
   // Lifetime XP drives the avatar ring colour (1000 Bronze … 5000 Diamond)
   const lifetimeXp = useLifetimeXp();
@@ -113,6 +122,7 @@ const ProfileScreen = () => {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordOpen, setPasswordOpen] = useState(false);
@@ -184,6 +194,8 @@ const ProfileScreen = () => {
       setPhoto(resolvePhotoUrl(profile.photoUrl || profile.avatar || profile.profileImage || authUser?.avatar || ""));
       setIsEmailVerified(!!profile.isEmailVerified);
       setWeeklyOff(profile.weeklyOff?.length ? profile.weeklyOff : ["SUN"]);
+      setReminderEnabled(profile.streakReminderEnabled !== false);
+      setReminderTime(profile.streakReminderTime || "21:00");
 
       setStreakData({
         currentStreak: streak.currentStreak ?? 0,
@@ -202,6 +214,8 @@ const ProfileScreen = () => {
         setDesignation(authUser.designation || "");
         setPhoto(resolvePhotoUrl(authUser.avatar || ""));
         setWeeklyOff(authUser.weeklyOff?.length ? authUser.weeklyOff : ["SUN"]);
+        setReminderEnabled(authUser.streakReminderEnabled !== false);
+        setReminderTime(authUser.streakReminderTime || "21:00");
       }
       // The profile endpoint isn't available on the server yet (404): show the signed-in user's
       // saved details instead of an error.
@@ -220,15 +234,19 @@ const ProfileScreen = () => {
   const handleToggleDay = (dayId) => {
     setWeeklyOff((prev) => {
       if (prev.includes(dayId)) {
-        // Prevent deselecting all days — require at least one weekly off day
+        // Prevent deselecting all days — require at least one rest day
         if (prev.length === 1) {
-          toast("At least one weekly off day is required for streak protection.", {
+          toast("At least one rest day is required for streak protection.", {
             icon: "ℹ️",
           });
           return prev;
         }
         return prev.filter((d) => d !== dayId);
       } else {
+        if (prev.length >= MAX_REST_DAYS) {
+          toast(`You can choose at most ${MAX_REST_DAYS} rest days. Deselect one first.`, { icon: "ℹ️" });
+          return prev;
+        }
         return [...prev, dayId];
       }
     });
@@ -243,7 +261,17 @@ const ProfileScreen = () => {
     }
 
     if (weeklyOff.length === 0) {
-      toast.error("Please select at least one weekly off day.");
+      toast.error("Please select at least one rest day.");
+      return;
+    }
+
+    if (weeklyOff.length > MAX_REST_DAYS) {
+      toast.error(`Please choose at most ${MAX_REST_DAYS} rest days.`);
+      return;
+    }
+
+    if (reminderEnabled && !/^([01]\d|2[0-3]):[0-5]\d$/.test(reminderTime)) {
+      toast.error("Choose a valid time for your streak reminder.");
       return;
     }
 
@@ -260,6 +288,8 @@ const ProfileScreen = () => {
         mobile: mobile.trim(),
         designation: designation.trim(),
         weeklyOff,
+        streakReminderEnabled: reminderEnabled,
+        streakReminderTime: reminderTime,
       };
 
       const res = await updateUserProfile(payload);
@@ -308,7 +338,7 @@ const ProfileScreen = () => {
       return;
     }
     if (file.size > MAX_PHOTO_BYTES) {
-      toast.error("Photo is too large. Please choose one under 5 MB.");
+      toast.error("Photo is too large. Please choose one under 15 MB.");
       return;
     }
 
@@ -346,6 +376,8 @@ const ProfileScreen = () => {
     setDeleteOpen(false);
     setDeleteText("");
     setDeletePassword("");
+    setDeleteReason("");
+    setDeleteReasonOther("");
   };
 
   const handleDeleteAccount = async (e) => {
@@ -354,13 +386,17 @@ const ProfileScreen = () => {
       toast.error('Type DELETE to confirm.');
       return;
     }
+    if (!deleteReason) {
+      toast.error("Please tell us why you're leaving.");
+      return;
+    }
     if (!deletePassword) {
       toast.error("Enter your password to confirm.");
       return;
     }
     setDeleting(true);
     try {
-      await deleteAccount(deletePassword);
+      await deleteAccount(deletePassword, { reason: deleteReason, reasonOther: deleteReasonOther.trim() });
       toast.success("Your account has been deleted.");
       logout();
       navigate("/login", { replace: true });
@@ -398,7 +434,10 @@ const ProfileScreen = () => {
       className="max-w-5xl mx-auto px-4 py-8 space-y-8"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
-      {/* ─── Header Profile Banner ─── */}
+      <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" />
+
+      {/* ─── Header Profile Banner (hidden while SHOW_PROFILE_BANNER is false) ─── */}
+      {SHOW_PROFILE_BANNER && (
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#0a331c] via-[#123e24] to-[#1d5232] text-white p-6 md:p-8 shadow-xl border border-[#1b4e2f]">
         {/* Background decorative circles */}
         <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 rounded-full bg-white/5 pointer-events-none blur-2xl" />
@@ -424,7 +463,6 @@ const ProfileScreen = () => {
             >
               {photoBusy ? <span className="w-4 h-4 border-2 border-[#29401f]/30 border-t-[#29401f] rounded-full animate-spin" /> : <FiCamera size={16} />}
             </button>
-            <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" />
           </div>
 
           <div className="flex-1 space-y-2">
@@ -457,19 +495,12 @@ const ProfileScreen = () => {
             )}
 
             <p className="text-xs text-[#8fb39c] font-medium pt-1">
-              Protected weekly off:{" "}
+              Protected rest day:{" "}
               <span className="text-white font-semibold underline decoration-[#7d9667]">
                 {getDayNamesFormatted() || "Sunday"}
               </span>
             </p>
 
-            <button
-              type="button"
-              onClick={() => setPasswordOpen(true)}
-              className="mt-2 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-white transition-colors cursor-pointer"
-            >
-              <FiLock size={13} /> Change password
-            </button>
           </div>
 
           {/* Quick Streak Pill */}
@@ -489,6 +520,7 @@ const ProfileScreen = () => {
           </div>
         </div>
       </div>
+      )}
 
       <form onSubmit={handleSaveProfile} className="space-y-8">
         {/* ─── Card 2: Personal Profile Details ─── */}
@@ -594,24 +626,25 @@ const ProfileScreen = () => {
                     Remove
                   </button>
                 )}
-                <span className="text-[11px] text-[#7d9070]">JPG, PNG or WebP, up to 5 MB. Applied right away.</span>
+                <span className="text-[11px] text-[#7d9070]">JPG, PNG or WebP, up to 15 MB. Applied right away.</span>
               </div>
             </div>
           </div>
 
           {/* Weekly off day chooser */}
-          <div className="space-y-3 pt-4 border-t border-[#edf4e8]">
+          <div className="pt-4 border-t border-[#edf4e8]">
+           <div className="rounded-3xl border border-[#d8e5d2] bg-white p-5 shadow-sm space-y-3">
             <div className="flex items-center gap-2">
               <FiCalendar size={14} className="text-[#526543]" />
               <label className="text-xs font-bold uppercase tracking-wider text-[#526543]">
-                Weekly off
+                Rest day
               </label>
               <button
                 type="button"
                 onClick={() => setWeeklyInfoOpen((o) => !o)}
                 onMouseEnter={() => setWeeklyInfoOpen(true)}
                 onMouseLeave={() => setWeeklyInfoOpen(false)}
-                aria-label="About weekly off"
+                aria-label="About rest day"
                 aria-expanded={weeklyInfoOpen}
                 className="w-6 h-6 rounded-full flex items-center justify-center text-[#7d9667] hover:bg-[#eef6ea] cursor-pointer"
               >
@@ -620,7 +653,7 @@ const ProfileScreen = () => {
             </div>
             {weeklyInfoOpen && (
               <p role="note" className="text-xs text-[#4f6648] bg-[#f3f8e8] border border-[#d6e5bd] rounded-xl px-3 py-2 leading-relaxed">
-                Your streak continues on your weekly off — it won't break if you skip that day. You also won't get any reminders on your weekly off.
+                You can choose up to 2 rest days. Your streak continues on your rest day — it won't break if you skip that day. You also won't get any reminders on your rest day.
               </p>
             )}
             <div className="flex flex-wrap gap-2">
@@ -644,24 +677,110 @@ const ProfileScreen = () => {
               })}
             </div>
             <p className="text-xs text-[#66785c]">
-              Your weekly day off: <span className="font-semibold text-[#29401f]">{getDayNamesFormatted() || "Sunday"}</span>
+              Your rest day: <span className="font-semibold text-[#29401f]">{getDayNamesFormatted() || "Sunday"}</span>
             </p>
+           </div>
+          </div>
+
+          {/* Streak reminder */}
+          <div className="pt-4 border-t border-[#edf4e8]">
+            <div className="rounded-3xl border border-[#d8e5d2] bg-white p-5 shadow-sm">
+              <div className="flex items-center justify-between gap-4">
+                <h3 id="streak-reminder-title" className="text-lg font-bold text-[#0a331c]">Streak reminder</h3>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={reminderEnabled}
+                  aria-labelledby="streak-reminder-title"
+                  onClick={() => setReminderEnabled((v) => !v)}
+                  className={`relative h-8 w-14 rounded-full transition-colors cursor-pointer ${reminderEnabled ? "bg-[#0a331c]" : "bg-gray-300"}`}
+                >
+                  <span className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow transition-all ${reminderEnabled ? "left-7" : "left-1"}`} />
+                </button>
+              </div>
+              <label htmlFor="streak-reminder-time" className="block text-sm text-[#29401f] mt-3 mb-2">Preferred time</label>
+              <div className={`flex items-center gap-3 rounded-2xl border px-4 min-h-[48px] ${reminderEnabled ? "border-[#7d9667] bg-white" : "border-gray-200 bg-gray-50 opacity-60"}`}>
+                {/* Hour / minute selects instead of the phone's built-in clock dialog (its Set button sat in the screen corner) */}
+                {(() => {
+                  const [hh, mm] = (reminderTime || "21:00").split(":");
+                  const minutes = Array.from(new Set(["00", "15", "30", "45", mm])).sort();
+                  const selCls = "bg-transparent outline-none text-base text-[#1a2416] min-h-[44px] cursor-pointer disabled:cursor-not-allowed";
+                  return (
+                    <div className="flex-1 flex items-center gap-1">
+                      <select
+                        id="streak-reminder-time"
+                        aria-label="Reminder hour"
+                        value={hh}
+                        disabled={!reminderEnabled}
+                        onChange={(e) => setReminderTime(`${e.target.value}:${mm}`)}
+                        className={selCls}
+                      >
+                        {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0")).map((h) => (
+                          <option key={h} value={h}>{h}</option>
+                        ))}
+                      </select>
+                      <span className="text-base text-[#1a2416] font-bold" aria-hidden="true">:</span>
+                      <select
+                        aria-label="Reminder minute"
+                        value={mm}
+                        disabled={!reminderEnabled}
+                        onChange={(e) => setReminderTime(`${hh}:${e.target.value}`)}
+                        className={selCls}
+                      >
+                        {minutes.map((m) => (
+                          <option key={m} value={m}>{m}</option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })()}
+                <FiEdit2 size={16} className="text-[#29401f]" aria-hidden="true" />
+                <FiClock size={18} className="text-[#29401f]" aria-hidden="true" />
+              </div>
+              <p className="text-xs text-[#66785c] mt-2">
+                {reminderEnabled
+                  ? "We’ll send you a gentle email nudge at this time if you haven't practised yet—skipping your rest days, of course."
+                  : "Reminders are off. Your streak is still tracked."}
+              </p>
+            </div>
           </div>
 
         </div>
 
         {/* ─── Submit Actions Bar ─── */}
-        <div className="flex items-center justify-end gap-4 pt-2">
+        <div className="flex items-center justify-end gap-4 pt-2 px-6 md:px-8">
           <button
             type="submit"
             disabled={saving}
-            className="px-8 py-3.5 rounded-2xl bg-[#0a331c] hover:bg-[#124527] disabled:opacity-50 text-white font-bold text-sm shadow-lg shadow-[#0a331c]/20 hover:shadow-xl transition-all flex items-center gap-2 cursor-pointer"
+            className="w-full sm:w-64 px-8 py-3.5 rounded-2xl bg-[#0a331c] hover:bg-[#124527] disabled:opacity-50 text-white font-bold text-sm shadow-lg shadow-[#0a331c]/20 hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <FiSave size={16} />
             {saving ? "Saving Changes..." : "Save Profile Settings"}
           </button>
         </div>
       </form>
+
+      {/* ─── Account Security (after Save Profile Settings) ─── */}
+      <div className="bg-white rounded-3xl p-6 md:p-8 border border-[#e1eadb] shadow-sm">
+        <div className="flex items-center gap-2 mb-2">
+          <span className="p-2 rounded-xl bg-[#eef6ea] text-[#29401f]">
+            <FiLock size={18} />
+          </span>
+          <h2 className="text-lg md:text-xl font-bold text-[#0a331c]">Account Security</h2>
+        </div>
+        <p className="text-xs md:text-sm text-[#66785c] mb-5">
+          Update your password regularly to keep your Mental Swasthya account secure.
+        </p>
+        <div className="flex items-center justify-end gap-4 pt-2">
+          <button
+            type="button"
+            onClick={() => setPasswordOpen(true)}
+            className="w-full sm:w-64 px-8 py-3.5 rounded-2xl bg-[#0a331c] hover:bg-[#124527] text-white font-bold text-sm shadow-lg shadow-[#0a331c]/20 hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <FiLock size={16} /> Change password
+          </button>
+        </div>
+      </div>
 
       {/* ─── Danger Zone: Delete Account ─── */}
       <div className="bg-white rounded-3xl p-6 md:p-8 border border-red-200 shadow-sm">
@@ -675,13 +794,15 @@ const ProfileScreen = () => {
           Permanently delete your Mental Swasthya account and all associated data, including your streaks,
           achievements and subscription. This cannot be undone.
         </p>
-        <button
-          type="button"
-          onClick={() => setDeleteOpen(true)}
-          className="min-h-[44px] px-6 rounded-2xl border border-red-300 text-red-600 hover:bg-red-50 font-bold text-sm flex items-center gap-2 cursor-pointer"
-        >
-          <FiTrash2 size={16} /> Delete my account
-        </button>
+        <div className="flex items-center justify-end gap-4 pt-2">
+          <button
+            type="button"
+            onClick={() => setDeleteOpen(true)}
+            className="w-full sm:w-64 px-8 py-3.5 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm shadow-lg shadow-red-600/20 hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <FiTrash2 size={16} /> Delete my account
+          </button>
+        </div>
       </div>
 
       {passwordOpen && (
@@ -801,31 +922,72 @@ const ProfileScreen = () => {
             <p className="text-sm text-gray-600 leading-6">
               This permanently removes your account and data. To confirm, type <strong>DELETE</strong> and enter your password.
             </p>
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium text-gray-700 leading-6 mb-2">
+                We’re sorry to see you go. Mind sharing what made you decide to leave, so that we can do better?
+              </legend>
+              {["Too expensive", "Missing features I need", "Switched to another tool", "Just taking a break", "Other"].map((r) => (
+                <label key={r} className="flex items-center gap-3 text-sm text-gray-800 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="delete-reason"
+                    value={r}
+                    checked={deleteReason === r}
+                    onChange={() => setDeleteReason(r)}
+                    className="h-5 w-5 accent-red-600"
+                  />
+                  {r}
+                </label>
+              ))}
+            </fieldset>
             <input
               type="text"
-              autoFocus
+              value={deleteReasonOther}
+              disabled={!deleteReason}
+              onChange={(e) => setDeleteReasonOther(e.target.value)}
+              placeholder="Other (optional)"
+              aria-label="Other reason (optional)"
+              maxLength={300}
+              className="w-full px-4 py-3 rounded-xl bg-[#f8fbf6] border border-[#d8e5d2] text-base sm:text-sm outline-none focus:border-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
+            />
+            <input
+              type="text"
               value={deleteText}
+              disabled={!deleteReason}
               onChange={(e) => setDeleteText(e.target.value)}
               placeholder="Type DELETE"
               aria-label="Type DELETE to confirm"
-              className="w-full px-4 py-3 rounded-xl bg-[#f8fbf6] border border-[#d8e5d2] text-base sm:text-sm outline-none focus:border-red-400"
+              className="w-full px-4 py-3 rounded-xl bg-[#f8fbf6] border border-[#d8e5d2] text-base sm:text-sm outline-none focus:border-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
             />
-            <input
-              type="password"
-              autoComplete="current-password"
-              value={deletePassword}
-              onChange={(e) => setDeletePassword(e.target.value)}
-              placeholder="Your password"
-              aria-label="Your password"
-              className="w-full px-4 py-3 rounded-xl bg-[#f8fbf6] border border-[#d8e5d2] text-base sm:text-sm outline-none focus:border-red-400"
-            />
+            <div className="relative">
+              <input
+                type={showDeletePassword ? "text" : "password"}
+                autoComplete="current-password"
+                value={deletePassword}
+                disabled={!deleteReason}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Your password"
+                aria-label="Your password"
+                className="w-full pl-4 pr-11 py-3 rounded-xl bg-[#f8fbf6] border border-[#d8e5d2] text-base sm:text-sm outline-none focus:border-red-400 disabled:opacity-50 disabled:cursor-not-allowed"
+              />
+              <button
+                type="button"
+                onClick={() => setShowDeletePassword((v) => !v)}
+                disabled={!deleteReason}
+                aria-label={showDeletePassword ? "Hide password" : "Show password"}
+                aria-pressed={showDeletePassword}
+                className="absolute right-3.5 top-3.5 text-gray-400 hover:text-gray-600 cursor-pointer"
+              >
+                {showDeletePassword ? <FiEyeOff size={15} /> : <FiEye size={15} />}
+              </button>
+            </div>
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={closeDelete} disabled={deleting} className="min-h-[44px] px-5 rounded-xl border border-[#dbe7d3] text-sm font-bold text-[#3a4d31] cursor-pointer">
                 Cancel
               </button>
               <button
                 type="submit"
-                disabled={deleting || deleteText.trim().toUpperCase() !== "DELETE" || !deletePassword}
+                disabled={deleting || !deleteReason || deleteText.trim().toUpperCase() !== "DELETE" || !deletePassword}
                 className="min-h-[44px] px-5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-40 text-sm font-bold text-white cursor-pointer"
               >
                 {deleting ? "Deleting..." : "Delete permanently"}
