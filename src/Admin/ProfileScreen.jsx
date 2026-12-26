@@ -452,6 +452,20 @@ const ProfileScreen = () => {
       className="max-w-5xl mx-auto px-4 py-8 space-y-8"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
+      {/* ─── Header Banner (same style as the other pages) ─── */}
+      <section className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#f5faf2] via-white to-[#eef7fb] border border-[#e1eadb] shadow-[0_18px_50px_rgba(80,105,67,0.08)] p-5 sm:p-7 md:p-9">
+        <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#7d9667]/10 pointer-events-none" />
+        <p className="relative text-[11px] font-black uppercase tracking-[0.16em] text-[#7d9667]">
+          Account &amp; Preferences
+        </p>
+        <h1 className="relative text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-[#22331b] mt-3">
+          Your personal sanctuary
+        </h1>
+        <p className="relative text-sm text-[#66785c] mt-3 max-w-2xl leading-6">
+          Manage your personal details, keep your contact information up to date, and personalize your profile for a tailored mindfulness experience.
+        </p>
+      </section>
+
       <input ref={photoInputRef} type="file" accept="image/*" onChange={handlePhotoSelect} className="hidden" />
 
       {/* ─── Header Profile Banner (hidden while SHOW_PROFILE_BANNER is false) ─── */}
