@@ -788,8 +788,6 @@ const MeditationScreen = () => {
         onReset={handleReset}
         stepStatus={stepStatus}
         streakDays={historyCount + 1}
-        referralCount={2}
-        refLink="mentalswasthya.com"
         apiMessage={apiMessage}
       />
     );

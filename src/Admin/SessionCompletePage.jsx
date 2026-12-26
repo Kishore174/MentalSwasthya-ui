@@ -15,8 +15,6 @@ const SessionCompletePage = () => {
       onReset={goDashboard}
       stepStatus={getTodayProgress()}
       streakDays={1}
-      referralCount={2}
-      refLink="mentalswasthya.com"
     />
   );
 };

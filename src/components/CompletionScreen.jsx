@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { getInviteLink } from "../utils/referral";
+import { getMySubscription } from "../Api/subscriptionApi";
 import { FiGift as Gift, FiCopy as Copy, FiShare2 as Share2, FiCheck as Check, FiZap as Sparkles } from "react-icons/fi";
 
 /**
@@ -29,14 +30,23 @@ export default function CompletionScreen({
     affirmation: "Completed",
   },
   streakDays = 5,
-  referralCount = 2,
-  refLink = "mentalswasthya.com",
   apiMessage = ""
 }) {
   const navigate = useNavigate();
   const [localApiMessage, setLocalApiMessage] = useState(apiMessage);
   const [mounted, setMounted] = useState(false);
   const msgTimer = useRef(null);
+  const [referralCount, setReferralCount] = useState(0); // friends who joined with this user's link
+  const [inviteLink, setInviteLink] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    getInviteLink().then((link) => alive && setInviteLink(link));
+    getMySubscription()
+      .then((res) => alive && setReferralCount(res?.data?.data?.referral?.joined ?? 0))
+      .catch(() => {}); // no count: show the offer without any ticks
+    return () => { alive = false; };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setMounted(true), 30);
@@ -51,7 +61,7 @@ export default function CompletionScreen({
 
   const copyReferralLink = async () => {
     try {
-      await navigator.clipboard.writeText(`https://${refLink}`);
+      await navigator.clipboard.writeText(inviteLink || (await getInviteLink()));
       flash("Link copied — send it to a friend.");
     } catch {
       flash("Couldn't copy automatically — select the link to copy it.");
@@ -61,8 +71,8 @@ export default function CompletionScreen({
   const shareReferralLink = async () => {
     setPausedAutoClose(true);
     // The link carries this user's unique code so their friends' sign-ups are credited to them
-    const inviteLink = await getInviteLink();
-    const inviteMsg = `Hey,\nI came across the "Mental Swasthya" platform, which offers wellness tools that truly help you find peace of mind.\nRegister using the link below and get 14 days premium subscription free!\n\n${inviteLink}`;
+    const link = inviteLink || (await getInviteLink());
+    const inviteMsg = `Hey,\nI came across the "Mental Swasthya" platform, which offers wellness tools that truly help you find peace of mind.\nRegister using the link below and get 14 days premium subscription free!\n\n${link}`;
 
     if (navigator.share) {
       try {
@@ -341,13 +351,13 @@ export default function CompletionScreen({
           {nextRewardAt ? (
             <div className="mt-7 rounded-2xl p-4 sm:p-5 bg-gradient-to-br from-[#f3f8e8] to-[#e9f2d8] border border-[#d6e5bd]">
               <p className="text-[13px] font-semibold text-[#12301f]">
-                Invite one more friend to unlock one month subscription free!
+                Invite {referralCount > 0 ? "one more" : "a"} friend to unlock one month subscription free!
               </p>
               <div className="flex flex-col sm:flex-row items-stretch gap-2 mt-3">
                 <input
                   type="text"
                   readOnly
-                  value={refLink}
+                  value={inviteLink}
                   onFocus={(e) => e.target.select()}
                   aria-label="Your referral link"
                   className="w-full min-w-0 min-h-[44px] sm:min-h-0 rounded-xl bg-white border border-[#d6e5bd] px-3 py-2 text-base sm:text-xs font-medium text-[#3a4d31] outline-none select-all"
@@ -381,7 +391,7 @@ export default function CompletionScreen({
             <div className="mt-7 rounded-2xl bg-gradient-to-br from-[#f3f8e8] to-[#e9f2d8] border border-[#d6e5bd] p-4 flex items-center gap-2.5">
               <Sparkles size={16} className="text-[#17563b] shrink-0" />
               <p className="text-[13px] font-semibold text-[#12301f]">
-                All three months unlocked — Premium's on us through the year.
+                All three free months earned. Thank you for sharing!
               </p>
             </div>
           )}
