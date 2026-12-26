@@ -110,7 +110,8 @@ axiosInstance.interceptors.response.use(
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest.url?.includes("/auth/refresh") &&
-      !originalRequest.url?.includes("/auth/login")
+      // Sign-in, sign-up and code checks: a 401 here means wrong details, not an expired session
+      !originalRequest.url?.includes("/auth/individual/")
     ) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
