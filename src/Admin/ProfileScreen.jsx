@@ -26,6 +26,7 @@ import { FaFire } from "react-icons/fa";
 import { useAuth } from "../context/AuthContext";
 import { getUserProfile, getUserStreak, updateUserProfile, uploadProfilePhoto, deleteAccount } from "../Api/userApi";
 import { axiosInstance } from "../Api/config";
+import VacationCard, { getVacationError } from "../components/VacationCard";
 
 const DAYS_OF_WEEK = [
   { id: "MON", label: "Mon", full: "Monday" },
@@ -104,6 +105,14 @@ const ProfileScreen = () => {
   const [weeklyOff, setWeeklyOff] = useState(["SUN"]);
   const [reminderEnabled, setReminderEnabled] = useState(true);
   const [reminderTime, setReminderTime] = useState("21:00");
+  // Vacation mode: `vacationInfo` is what the server has saved (null until it supports it, which hides the card)
+  const [vacationInfo, setVacationInfo] = useState(null);
+  const [vacation, setVacation] = useState({ enabled: false, from: "", to: "" });
+  const applyVacationInfo = (info) => {
+    if (!info) return;
+    setVacationInfo(info);
+    setVacation({ enabled: info.enabled, from: info.from || "", to: info.to || "" });
+  };
 
   // Lifetime XP drives the avatar ring colour (1000 Bronze … 5000 Diamond)
   const lifetimeXp = useLifetimeXp();
@@ -196,6 +205,7 @@ const ProfileScreen = () => {
       setWeeklyOff(profile.weeklyOff?.length ? profile.weeklyOff : ["SUN"]);
       setReminderEnabled(profile.streakReminderEnabled !== false);
       setReminderTime(profile.streakReminderTime || "21:00");
+      applyVacationInfo(profile.vacation);
 
       setStreakData({
         currentStreak: streak.currentStreak ?? 0,
@@ -275,6 +285,12 @@ const ProfileScreen = () => {
       return;
     }
 
+    const vacationError = vacationInfo ? getVacationError(vacation, vacationInfo) : "";
+    if (vacationError) {
+      toast.error(vacationError);
+      return;
+    }
+
     const mobileDigits = mobile.replace(/[\s-]/g, "").replace(/^\+91/, "").replace(/^0/, "");
     if (mobile.trim() && !/^[6-9]\d{9}$/.test(mobileDigits)) {
       toast.error("Enter a valid 10-digit mobile number.");
@@ -290,6 +306,7 @@ const ProfileScreen = () => {
         weeklyOff,
         streakReminderEnabled: reminderEnabled,
         streakReminderTime: reminderTime,
+        ...(vacationInfo ? { vacation } : {}),
       };
 
       const res = await updateUserProfile(payload);
@@ -297,6 +314,7 @@ const ProfileScreen = () => {
       const updatedStreak = res?.data?.data?.streak;
 
       if (updatedUser) {
+        applyVacationInfo(updatedUser.vacation);
         // Update local auth user in context
         const token = localStorage.getItem("token");
         if (token) {
@@ -744,6 +762,13 @@ const ProfileScreen = () => {
               </p>
             </div>
           </div>
+
+          {/* Vacation mode */}
+          {vacationInfo && (
+            <div className="pt-4 border-t border-[#edf4e8]">
+              <VacationCard vacation={vacation} info={vacationInfo} onChange={setVacation} />
+            </div>
+          )}
 
         </div>
 
