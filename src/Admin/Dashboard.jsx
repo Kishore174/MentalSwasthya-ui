@@ -463,17 +463,34 @@ const MilestoneShieldBadge = ({ badgeType, achieved }) => {
   );
 };
 
-const MilestoneAchievementsCard = () => {
+const MilestoneAchievementsCard = ({ streakInfo }) => {
   const cardTheme = "light";
 
-  const milestoneData = [
-    { target: 15, badgeType: "bronze", level: 1, times: 12.0, color: "from-amber-500 via-amber-400 to-yellow-300", glow: "rgba(245, 158, 11, 0.4)", statusText: "ACHIEVED", countText: "12 TIMES", achieved: true },
-    { target: 30, badgeType: "silver", level: 2, times: 5.0, color: "from-slate-400 via-slate-300 to-slate-200", glow: "rgba(148, 163, 184, 0.4)", statusText: "ACHIEVED", countText: "5 TIMES", achieved: true },
-    { target: 45, badgeType: "gold", level: 1, times: 2.0, color: "from-amber-500 via-yellow-400 to-amber-300", glow: "rgba(251, 191, 36, 0.4)", statusText: "ACHIEVED", countText: "2 TIMES", achieved: true },
-    { target: 60, badgeType: "platinum", level: 60, times: 1.0, color: "from-teal-500 via-cyan-400 to-teal-300", glow: "rgba(6, 182, 212, 0.4)", statusText: "ACHIEVED", countText: "1 TIMES", achieved: true },
-    { target: 75, badgeType: "emerald", level: 75, times: 0, color: "from-gray-300 to-gray-400", glow: "rgba(0,0,0,0)", statusText: "NOT ACHIEVED", countText: "YET", achieved: false },
-    { target: 90, badgeType: "diamond", level: 90, times: 0, color: "from-gray-300 to-gray-400", glow: "rgba(0,0,0,0)", statusText: "NOT ACHIEVED", countText: "YET", achieved: false },
+  const bestStreak = Math.max(streakInfo?.current || 0, streakInfo?.longest || 0);
+  const milestoneRecords = Array.isArray(streakInfo?.milestones) ? streakInfo.milestones : [];
+
+  const baseMilestones = [
+    { target: 15, badgeType: "bronze", level: 1, color: "from-amber-500 via-amber-400 to-yellow-300", glow: "rgba(245, 158, 11, 0.4)" },
+    { target: 30, badgeType: "silver", level: 2, color: "from-slate-400 via-slate-300 to-slate-200", glow: "rgba(148, 163, 184, 0.4)" },
+    { target: 45, badgeType: "gold", level: 1, color: "from-amber-500 via-yellow-400 to-amber-300", glow: "rgba(251, 191, 36, 0.4)" },
+    { target: 60, badgeType: "platinum", level: 60, color: "from-teal-500 via-cyan-400 to-teal-300", glow: "rgba(6, 182, 212, 0.4)" },
+    { target: 90, badgeType: "diamond", level: 90, color: "from-blue-500 via-indigo-400 to-blue-300", glow: "rgba(59, 130, 246, 0.4)" },
   ];
+
+  const milestoneData = baseMilestones.map((m) => {
+    const recordedCount = milestoneRecords.filter((r) => Number(r?.streak) === m.target).length;
+    const times = recordedCount > 0 ? recordedCount : bestStreak >= m.target ? 1 : 0;
+    const achieved = times > 0;
+    return {
+      ...m,
+      times,
+      color: achieved ? m.color : "from-gray-300 to-gray-400",
+      glow: achieved ? m.glow : "rgba(0,0,0,0)",
+      statusText: achieved ? "ACHIEVED" : "NOT ACHIEVED",
+      countText: achieved ? `${times} ${times === 1 ? "TIME" : "TIMES"}` : "YET",
+      achieved,
+    };
+  });
 
   // Y axis = streak days (milestone length); bar height follows the milestone's streak days.
   const yAxisTicks = [90, 75, 60, 45, 30, 15, 0].map((v) => ({ label: String(v), val: v }));
@@ -667,7 +684,7 @@ const Dashboard = () => {
   const [history, setHistory] = useState([]);
   const [selectedPeriod, setSelectedPeriod] = useState("today");
   const [selectedDate, setSelectedDate] = useState("");
-  const [streakInfo, setStreakInfo] = useState({ current: 0, freezesLeft: 0, freezeCap: getFreezeAllowance() });
+  const [streakInfo, setStreakInfo] = useState({ current: 0, longest: 0, milestones: [], freezesLeft: 0, freezeCap: getFreezeAllowance() });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -694,6 +711,8 @@ const Dashboard = () => {
         const left = streak.streakFreezes ?? streak.freezesAvailable ?? streak.freezeCount ?? streak.freezes ?? 0;
         setStreakInfo({
           current: streak.currentStreak ?? 0,
+          longest: streak.longestStreak ?? 0,
+          milestones: Array.isArray(streak.milestones) ? streak.milestones : [],
           freezesLeft: Number(left) || 0,
           freezeCap: Number(streak.freezeLimit ?? streak.maxFreezes) || getFreezeAllowance(),
           daysToNextFreeze: streak.daysToNextFreeze || null,
@@ -766,6 +785,15 @@ const Dashboard = () => {
     const meditations = playsInRange.filter((play) => play.type === "meditation"); // guided, music and silent
     const affirmations = playsInRange.filter((play) => play.type === "affirmation");
 
+    let totalDays = 7;
+    if (selectedDate || selectedPeriod === "today") {
+      totalDays = 1;
+    } else if (range) {
+      totalDays = Math.max(1, Math.round((range.end.getTime() - range.start.getTime()) / 86400000));
+    } else {
+      totalDays = Math.max(1, intentionsProgress, breathingDays, meditationDays, affirmationDays, 30);
+    }
+
     return {
       periodDays: selectedDate ? 1 : getPeriodDays(selectedPeriod, Math.min(Date.now(), ...allTimes)),
       intentionsDays: uniqueDays(intentions),
@@ -827,10 +855,14 @@ const Dashboard = () => {
     const now = new Date();
 
     let mode = "weekday";
-    if (!selectedDate) {
-      if (selectedPeriod === "this_month" || selectedPeriod === "last_month") mode = "monthday";
-      else if (selectedPeriod === "last_3_months" || selectedPeriod === "this_year") mode = "month";
-      else if (selectedPeriod === "all") mode = "year";
+    if (selectedDate || selectedPeriod === "today") {
+      mode = "day";
+    } else if (selectedPeriod === "this_month" || selectedPeriod === "last_month") {
+      mode = "monthday";
+    } else if (selectedPeriod === "last_3_months" || selectedPeriod === "this_year") {
+      mode = "month";
+    } else if (selectedPeriod === "all") {
+      mode = "year";
     }
 
     const toDate = (v) => {
@@ -872,7 +904,13 @@ const Dashboard = () => {
     let buckets = [];
     let bucketIndex;
     let xAxisLabel = "Days";
-    if (mode === "weekday") {
+    if (mode === "day") {
+      xAxisLabel = "Day";
+      const targetDate = selectedDate ? new Date(`${selectedDate}T00:00:00`) : now;
+      const dayLabel = `${MONTHS[targetDate.getMonth()]} ${targetDate.getDate()}`;
+      buckets = [{ label: selectedDate ? dayLabel : "Today", fullDay: `${dayNames[targetDate.getDay()]}, ${dayLabel}` }];
+      bucketIndex = () => 0;
+    } else if (mode === "weekday") {
       buckets = shortDays.map((label, i) => ({ label, fullDay: dayNames[i] }));
       bucketIndex = (d) => d.getDay();
     } else if (mode === "monthday") {
@@ -1077,7 +1115,7 @@ const Dashboard = () => {
       <DailyXpCard counts={dailyXpCounts} />
 
       {/* Milestone Achievements Chart (Image 1) */}
-      <MilestoneAchievementsCard />
+      <MilestoneAchievementsCard streakInfo={streakInfo} />
 
       {/* <section className="rounded-[28px] bg-white border border-[#e8efe3] shadow-[0_10px_30px_rgba(80,105,67,0.06)] overflow-hidden">
         <div className="p-5 md:p-6 border-b border-[#e8efe3] bg-[#fbfdf8] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
