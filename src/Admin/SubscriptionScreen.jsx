@@ -14,6 +14,7 @@ import {
   resumeAutoDebit,
   reactivateSubscription
 } from "../Api/subscriptionApi";
+import { getInviteLink } from "../utils/referral";
 
 const SubscriptionScreen = () => {
   const { user } = useAuth();
@@ -50,6 +51,7 @@ const SubscriptionScreen = () => {
       try {
         const res = await getMySubscription();
         const sub = res?.data?.data?.subscription;
+        if (res?.data?.data?.referral) setReferral(res.data.data.referral);
         if (sub) {
           if (sub.tier) {
             setCurrentTier(sub.tier);
@@ -80,8 +82,15 @@ const SubscriptionScreen = () => {
   }, []);
 
   // Referral Rewards State
-  const [referralCount, setReferralCount] = useState(2); // 2 out of 3 earned
-  const refLink = "mentalswasthya.com";
+  const [referral, setReferral] = useState(null); // { joined, maxRewards } from the server
+  const [inviteLink, setInviteLink] = useState("");
+  const maxRewards = referral?.maxRewards ?? 3;
+  const friendsJoined = Math.min(referral?.joined ?? 0, maxRewards);
+
+  // Loaded up front so copy and share work on the first tap
+  useEffect(() => {
+    getInviteLink().then(setInviteLink);
+  }, []);
 
   const plans = [
     {
@@ -207,17 +216,21 @@ const SubscriptionScreen = () => {
     }
   };
 
-  const copyReferralLink = () => {
-    navigator.clipboard.writeText(`https://${refLink}`);
-    toast.success("Referral link copied to clipboard!");
+  const copyReferralLink = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      toast.success("Referral link copied to clipboard!");
+    } catch (err) {
+      toast.error("Couldn't copy the link. Please try Share instead.");
+    }
   };
 
   const shareReferralLink = () => {
     if (navigator.share) {
       navigator.share({
         title: "MentalSwasthya Referral",
-        text: "Join MentalSwasthya and get 1 month free premium mindfulness membership!",
-        url: `https://${refLink}`
+        text: "I came across Mental Swasthya, which offers wellness tools that truly help you find peace of mind. Register using this link:",
+        url: inviteLink
       }).catch(() => {});
     } else {
       copyReferralLink();
@@ -397,6 +410,60 @@ const SubscriptionScreen = () => {
             <span className="text-[11px] text-gray-500 font-medium">
               {autoDebitEnabled && subscriptionStatus === "active" ? "Recurring payment on" : "No auto deductions"}
             </span>
+          </div>
+        </div>
+
+        {/* Referral reward */}
+        <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-[#eef6ea] to-[#f8fbf6] border border-[#cbe0c3]">
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 shrink-0 rounded-xl bg-white border border-[#cbe0c3] text-[#547343] flex items-center justify-center">
+              <FiGift size={18} aria-hidden="true" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold text-[#66785c] uppercase tracking-wider">Referral Reward</p>
+              <p className="text-sm sm:text-base font-black text-[#22331b] mt-1">Invite a friend, get 1 month free</p>
+              <p className="text-xs text-[#66785c] leading-relaxed mt-1">
+                You get 1 month of subscription free for each friend who registers using your link, for up to {maxRewards} friends.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4">
+            {referral && (
+              <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  {Array.from({ length: maxRewards }, (_, i) => (
+                    <span
+                      key={i}
+                      className={`w-6 h-6 rounded-full flex items-center justify-center ${
+                        i < friendsJoined ? "bg-emerald-600 text-white" : "bg-white border-2 border-dashed border-[#b8cf98]"
+                      }`}
+                    >
+                      {i < friendsJoined && <FiCheck size={13} />}
+                    </span>
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-[#22331b]">{friendsJoined} of {maxRewards} friends joined</span>
+              </div>
+            )}
+            <div className="flex items-center gap-2.5 sm:ml-auto">
+              <button
+                type="button"
+                onClick={copyReferralLink}
+                disabled={!inviteLink}
+                className="flex-1 sm:flex-none min-h-[44px] px-4 py-2.5 rounded-xl bg-white hover:bg-[#f4f8f1] border border-[#cbe0c3] text-[#29401f] font-extrabold text-xs transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+              >
+                <FiCopy size={14} aria-hidden="true" /> Copy Link
+              </button>
+              <button
+                type="button"
+                onClick={shareReferralLink}
+                disabled={!inviteLink}
+                className="flex-1 sm:flex-none min-h-[44px] px-4 py-2.5 rounded-xl bg-[#1e382b] hover:bg-[#14281e] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-60"
+              >
+                <FiShare2 size={14} aria-hidden="true" /> Share
+              </button>
+            </div>
           </div>
         </div>
 
@@ -756,7 +823,7 @@ const SubscriptionScreen = () => {
                 onClick={handleToggleAutoDebit}
                 className="flex-1 py-3 px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs transition-all shadow-sm"
               >
-                Confirm Stop Auto-Debit
+                Yes, Stop Auto Debit
               </button>
             </div>
           </div>
