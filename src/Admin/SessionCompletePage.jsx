@@ -14,7 +14,6 @@ const SessionCompletePage = () => {
       onDone={goDashboard}
       onReset={goDashboard}
       stepStatus={getTodayProgress()}
-      streakDays={1}
     />
   );
 };

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { getInviteLink } from "../utils/referral";
 import { getMySubscription } from "../Api/subscriptionApi";
+import { getUserStreak } from "../Api/userApi";
 import { FiGift as Gift, FiCopy as Copy, FiShare2 as Share2, FiCheck as Check, FiZap as Sparkles } from "react-icons/fi";
 
 /**
@@ -29,7 +30,6 @@ export default function CompletionScreen({
     meditation2: "5 min",
     affirmation: "Completed",
   },
-  streakDays = 5,
   apiMessage = ""
 }) {
   const navigate = useNavigate();
@@ -38,10 +38,17 @@ export default function CompletionScreen({
   const msgTimer = useRef(null);
   const [referralCount, setReferralCount] = useState(0); // friends who joined with this user's link
   const [inviteLink, setInviteLink] = useState("");
+  const [streakDays, setStreakDays] = useState(0); // the finished session is already saved when this screen opens
 
   useEffect(() => {
     let alive = true;
     getInviteLink().then((link) => alive && setInviteLink(link));
+    getUserStreak()
+      .then((res) => {
+        const data = res?.data?.data || {};
+        if (alive) setStreakDays((data.streak || data).currentStreak ?? 0);
+      })
+      .catch(() => {}); // unknown: leave the streak out rather than show a wrong number
     getMySubscription()
       .then((res) => alive && setReferralCount(res?.data?.data?.referral?.joined ?? 0))
       .catch(() => {}); // no count: show the offer without any ticks
@@ -280,11 +287,13 @@ export default function CompletionScreen({
               You showed up for your mind today. Pause for a moment and feel the stillness you just created!
             </p>
 
-            <div className="inline-flex items-center gap-2 mt-5 rounded-2xl bg-white/10 border border-white/15 px-4 py-2.5">
-              <span className="text-lg" aria-hidden="true">🔥</span>
-              <span className="ms-serif text-2xl leading-none">{streakDays}</span>
-              <span className="text-[11px] uppercase tracking-[0.14em] text-white/70">day streak</span>
-            </div>
+            {streakDays > 0 && (
+              <div className="inline-flex items-center gap-2 mt-5 rounded-2xl bg-white/10 border border-white/15 px-4 py-2.5">
+                <span className="text-lg" aria-hidden="true">🔥</span>
+                <span className="ms-serif text-2xl leading-none">{streakDays}</span>
+                <span className="text-[11px] uppercase tracking-[0.14em] text-white/70">day streak</span>
+              </div>
+            )}
 
             {/* today's journey */}
             <ol className="mt-8 space-y-0">

@@ -98,7 +98,6 @@ const SilentMeditationScreen = () => {
   const [, setMedMinutes] = useState(0);
   const [totalPlayMinutes, setTotalPlayMinutes] = useState(0);
   const [affPlays, setAffPlays] = useState([]);
-  const [historyCount, setHistoryCount] = useState(0);
 
   // Audio objects
   const audioContextRef = useRef(null);
@@ -251,7 +250,6 @@ const SilentMeditationScreen = () => {
         .reduce((sum, b) => sum + (b.durationSeconds || 0), 0);
       const totalMins = Math.round((minsToday + finalDuration) / 60);
       setBreathingStatus(`${totalMins} min`);
-      setHistoryCount(list.length);
     } catch (e) {
       setBreathingStatus(`${Math.round(finalDuration / 60)} min`);
     }
@@ -436,7 +434,6 @@ const SilentMeditationScreen = () => {
         onDone={handleDone}
         onReset={handleReset}
         stepStatus={stepStatus}
-        streakDays={historyCount + 1}
         apiMessage={apiMessage}
       />
     );

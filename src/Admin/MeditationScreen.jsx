@@ -24,7 +24,6 @@ import { triggerVibrate } from "../utils/haptics";
 import ConfirmDialog from "../components/ConfirmDialog";
 import {
   completeBreathingSession,
-  getBreathingHistory,
   startBreathingSession,
 } from "../Api/breathingApi";
 
@@ -335,7 +334,6 @@ const MeditationScreen = () => {
   const [soundOn, setSoundOn] = useState(true);
   const [vibrationOn, setVibrationOn] = useState(true);
   const [apiMessage, setApiMessage] = useState("");
-  const [historyCount, setHistoryCount] = useState(0);
   const completedRef = useRef(false);
   const prevPhaseIndexRef = useRef(null);
   const [isCustomBreathing, setIsCustomBreathing] = useState(false);
@@ -518,16 +516,6 @@ const MeditationScreen = () => {
       prevPhaseIndexRef.current = activePhaseIndex;
     }
   }, [activePhaseIndex, isRunning, soundOn, vibrationOn]);
-
-  useEffect(() => {
-    getBreathingHistory()
-      .then((response) => {
-        const payload = getResponsePayload(response);
-        const history = Array.isArray(payload) ? payload : payload?.sessions || payload?.history || [];
-        setHistoryCount(history.length);
-      })
-      .catch(() => setHistoryCount(0));
-  }, []);
 
   useEffect(() => {
     if (!isRunning || isCompleted) return undefined;
@@ -787,7 +775,6 @@ const MeditationScreen = () => {
         onDone={handleDone}
         onReset={handleReset}
         stepStatus={stepStatus}
-        streakDays={historyCount + 1}
         apiMessage={apiMessage}
       />
     );
