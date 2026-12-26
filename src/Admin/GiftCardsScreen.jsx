@@ -409,7 +409,7 @@ const GiftCardsScreen = () => {
         <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#7d9667]/10 pointer-events-none" />
         <div>
           <p className="relative text-[11px] font-black uppercase tracking-[0.16em] text-[#7d9667]">
-            MentalSwasthya Gift Cards
+            Gift Cards
           </p>
           <h1 className="relative text-2xl sm:text-3xl md:text-4xl font-black tracking-tight text-[#22331b] mt-2">
             Gift the experience of calm
