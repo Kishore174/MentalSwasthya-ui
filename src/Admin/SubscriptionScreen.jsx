@@ -82,10 +82,12 @@ const SubscriptionScreen = () => {
   }, []);
 
   // Referral Rewards State
-  const [referral, setReferral] = useState(null); // { joined, maxRewards } from the server
+  const [referral, setReferral] = useState(null); // { joined, maxRewards, monthsAdded } from the server
   const [inviteLink, setInviteLink] = useState("");
   const maxRewards = referral?.maxRewards ?? 3;
   const friendsJoined = Math.min(referral?.joined ?? 0, maxRewards);
+  const monthsAdded = referral?.monthsAdded ?? 0;
+  const monthsWaiting = currentTier === "free" ? Math.max(0, friendsJoined - monthsAdded) : 0; // added on upgrade
 
   // Loaded up front so copy and share work on the first tap
   useEffect(() => {
@@ -140,6 +142,7 @@ const SubscriptionScreen = () => {
       const res = await updateSubscriptionPlan({ tier: currentTier, billingCycle: cycle });
       const sub = res?.data?.data?.subscription;
       if (sub?.currentPeriodEnd) setRenewalDateFromBE(new Date(sub.currentPeriodEnd));
+      if (sub) setReferral((prev) => prev && { ...prev, monthsAdded: sub.referralMonths ?? prev.monthsAdded });
       window.dispatchEvent(new Event("subscription_updated"));
     } catch (err) {
       console.warn("Cycle update local only:", err);
@@ -161,6 +164,7 @@ const SubscriptionScreen = () => {
       const res = await updateSubscriptionPlan({ tier: tierId, billingCycle });
       const sub = res?.data?.data?.subscription;
       if (sub?.currentPeriodEnd) setRenewalDateFromBE(new Date(sub.currentPeriodEnd));
+      if (sub) setReferral((prev) => prev && { ...prev, monthsAdded: sub.referralMonths ?? prev.monthsAdded });
       window.dispatchEvent(new Event("subscription_updated"));
       toast.success(`Successfully updated subscription to ${tierName}!`);
     } catch (err) {
@@ -443,7 +447,19 @@ const SubscriptionScreen = () => {
                     </span>
                   ))}
                 </div>
-                <span className="text-xs font-bold text-[#22331b]">{friendsJoined} of {maxRewards} friends joined</span>
+                <div>
+                  <p className="text-xs font-bold text-[#22331b]">{friendsJoined} of {maxRewards} friends joined</p>
+                  {monthsAdded > 0 && (
+                    <p className="text-[11px] font-semibold text-emerald-700 mt-0.5">
+                      {monthsAdded} free month{monthsAdded > 1 ? "s" : ""} added to your expiry date
+                    </p>
+                  )}
+                  {monthsWaiting > 0 && (
+                    <p className="text-[11px] font-semibold text-amber-700 mt-0.5">
+                      {monthsWaiting} free month{monthsWaiting > 1 ? "s" : ""} waiting. Switch to Wellness Pro to use {monthsWaiting > 1 ? "them" : "it"}.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
             <div className="flex items-center gap-2.5 sm:ml-auto">
