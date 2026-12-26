@@ -11,7 +11,7 @@ export const getTier = () => {
 
 export const isPremium = () => getTier() !== "free";
 
-// Streak freezes granted per 15-day milestone block: 2 for both Regular and Premium
+// Streak freezes per 15 days, for both Regular and Premium. Only used until the server's own numbers arrive
 export const getFreezeAllowance = () => 2;
 
 export const PREMIUM_MESSAGE = "This is a Premium feature. Upgrade your plan to unlock it.";

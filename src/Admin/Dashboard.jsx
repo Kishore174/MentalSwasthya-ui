@@ -562,7 +562,10 @@ const MilestoneAchievementsCard = () => {
 };
 
 // Semi-circle gauge: streak freezes left (of the plan allowance) beside the current streak number.
-const StreakFreezeGauge = ({ streak, freezesLeft, freezeCap }) => {
+const StreakFreezeGauge = ({ streak, freezesLeft, freezeCap, nextFreezeOn }) => {
+  const nextFreezeText = nextFreezeOn
+    ? new Date(`${nextFreezeOn}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
+    : "";
   const cap = Math.max(freezeCap, freezesLeft, 1);
   const pct = Math.min(freezesLeft / cap, 1);
   const arcLen = Math.PI * 40; // semicircle of radius 40
@@ -592,6 +595,9 @@ const StreakFreezeGauge = ({ streak, freezesLeft, freezeCap }) => {
           <span aria-hidden="true">🔥</span>
           {streak}
           <span className="text-xs font-bold text-gray-400">day streak</span>
+        </p>
+        <p className="text-[11px] leading-snug text-[#66785c] mt-1">
+          {nextFreezeText ? `Next freeze back on ${nextFreezeText}` : "A missed day uses one automatically"}
         </p>
       </div>
     </div>
@@ -650,6 +656,7 @@ const Dashboard = () => {
           current: streak.currentStreak ?? 0,
           freezesLeft: Number(left) || 0,
           freezeCap: Number(streak.freezeLimit ?? streak.maxFreezes) || getFreezeAllowance(),
+          nextFreezeOn: streak.nextFreezeOn || null,
         });
       })
       .catch(() => { /* streak is optional on the dashboard; keep defaults */ });
@@ -1061,6 +1068,7 @@ const Dashboard = () => {
             streak={streakInfo.current}
             freezesLeft={streakInfo.freezesLeft}
             freezeCap={streakInfo.freezeCap}
+            nextFreezeOn={streakInfo.nextFreezeOn}
           />
 
           <div className="flex justify-center border-t border-gray-100/60 pt-3">
