@@ -107,11 +107,11 @@ const SubscriptionScreen = () => {
       badgeText: "Free Plan",
       badgeColor: "bg-gray-100 text-gray-500 border-gray-200",
       features: [
-        { text: "Limited Preset Breathing Exercises", checked: true },
-        { text: "Preloaded Meditation and Affirmations", checked: true },
-        { text: "Two Streak Freezes for every 15 days in milestone achievements", checked: true },
-        { text: "Streak Reminders", checked: true },
-        { text: "Rest Day Protection", checked: true }
+        { text: "Preset Breathing Exercises", checked: true },
+        { text: "Preloaded Meditations & Affirmations", checked: true },
+        { text: "Streak Freezes to Protect Your Momentum", checked: true },
+        { text: "Gentle streak reminders at your preferred time", checked: true },
+        { text: "Guilt-Free Rest Day Protection", checked: true }
       ]
     },
     {
@@ -126,11 +126,11 @@ const SubscriptionScreen = () => {
       badgeText: "Most Popular",
       badgeColor: "bg-[#eef6ea] text-[#7d9667] border-[#7d9667]/30",
       features: [
-        { text: "Custom Breathing Exercises along with Limited Preset Breathing Exercises", checked: true },
-        { text: "Personal uploading facility along with Preloaded Meditation and Affirmations", checked: true },
-        { text: "Two Streak Freezes for every 15 days in milestone achievements", checked: true },
-        { text: "Streak Reminders", checked: true },
-        { text: "Rest Day Protection", checked: true }
+        { text: "Preset & Custom Breathing Exercises", checked: true },
+        { text: "Preloaded Meditations, Affirmations, and Custom Audio Uploads", checked: true },
+        { text: "Streak Freezes to Protect Your Momentum", checked: true },
+        { text: "Gentle streak reminders at your preferred time", checked: true },
+        { text: "Guilt-Free Rest Day Protection", checked: true }
       ]
     }
   ];
