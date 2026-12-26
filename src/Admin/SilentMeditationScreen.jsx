@@ -279,6 +279,7 @@ const SilentMeditationScreen = () => {
       if (sessionId && !sessionId.startsWith("local-")) {
         await completeBreathingSession(sessionId, {
           durationSeconds: finalDuration,
+          completedSeconds: finalDuration,
           status: "completed",
         });
         setApiMessage("Session logged successfully!");

@@ -31,6 +31,7 @@ import {
 } from "react-icons/fi";
 import toast from "react-hot-toast";
 import { axiosInstance } from "../Api/config";
+import { getInviteLink } from "../utils/referral";
 import loginicon from "../Assets/logo.jpg";
 import hero1 from "../Assets/landing_hero_new/hero1.jpg";
 import hero2 from "../Assets/landing_hero_new/hero2.jpg";
@@ -159,6 +160,14 @@ const Marquee = () => {
 };
 
 /* ─── Main Landing Page Component ────────────────────────── */
+const ARTICLE_COLORS = [
+  { tagColor: "#2b93b3", bgGradient: "linear-gradient(135deg, #17405a 0%, #0a1d2b 100%)" },
+  { tagColor: "#2b93b3", bgGradient: "linear-gradient(135deg, #1a4a4d 0%, #0a2224 100%)" },
+  { tagColor: "#b3823b", bgGradient: "linear-gradient(135deg, #5a3a1a 0%, #2b1a0a 100%)" },
+  { tagColor: "#a35490", bgGradient: "linear-gradient(135deg, #4a2a47 0%, #1f0f1e 100%)" },
+  { tagColor: "#7d9667", bgGradient: "linear-gradient(135deg, #2e4a27 0%, #152612 100%)" },
+];
+
 const LandingPage = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("home");
@@ -257,7 +266,7 @@ const LandingPage = () => {
   const communityReviews = apiReviews.length ? apiReviews : defaultReviews;
 
 
-  const curatedArticles = [
+  const defaultArticles = [
     {
       id: 0,
       category: "Meditation Research",
@@ -265,8 +274,6 @@ const LandingPage = () => {
       title: "Can 7 Minutes of Meditation Make a Difference? What New Research Reveals",
       message: "Recent neuroscience research shows that even a short daily meditation practice can produce meaningful changes in focus, stress and mood.",
       date: "October 2026",
-      tagColor: "#2b93b3",
-      bgGradient: "linear-gradient(135deg, #17405a 0%, #0a1d2b 100%)",
       url: "https://news.abplive.com/health/can-7-minutes-of-meditation-make-a-difference-what-new-research-reveals-1870620/amp"
     },
     {
@@ -276,8 +283,6 @@ const LandingPage = () => {
       title: "These breathing techniques could reduce your stress in minutes",
       message: "BBC Future explores how just five minutes of breathwork can help lower stress, and which simple techniques are worth trying.",
       date: "May 2026",
-      tagColor: "#2b93b3",
-      bgGradient: "linear-gradient(135deg, #1a4a4d 0%, #0a2224 100%)",
       url: "https://www.bbc.com/future/article/20260513-how-5-minutes-of-breathwork-can-lower-your-stress"
     },
     {
@@ -287,8 +292,6 @@ const LandingPage = () => {
       title: "The Power of Setting Intentions",
       message: "A Psychology Today read on why setting an intention can shape how you approach your day, your habits and your goals.",
       date: "August 2026",
-      tagColor: "#b3823b",
-      bgGradient: "linear-gradient(135deg, #5a3a1a 0%, #2b1a0a 100%)",
       url: "https://www.psychologytoday.com/us/blog/last-stop-on-the-struggle-bus/202608/the-power-of-setting-intentions"
     },
     {
@@ -297,8 +300,6 @@ const LandingPage = () => {
       readTime: "Quick read",
       title: "Benefits of Positive Affirmations: Why They Matter",
       message: "Wellspring explains how positive affirmations can support confidence, mood and a kinder inner dialogue.",
-      tagColor: "#a35490",
-      bgGradient: "linear-gradient(135deg, #4a2a47 0%, #1f0f1e 100%)",
       url: "https://wellspringprevention.org/blog/the-benefits-of-positive-affirmations/"
     },
     {
@@ -307,11 +308,29 @@ const LandingPage = () => {
       readTime: "Quick read",
       title: "The Benefits of Silence for Body and Mind",
       message: "Kripalu looks at how making room for silence can calm the nervous system and clear the mind.",
-      tagColor: "#7d9667",
-      bgGradient: "linear-gradient(135deg, #2e4a27 0%, #152612 100%)",
       url: "https://kripalu.org/living-kripalu/benefits-silence-body-and-mind"
     }
   ];
+
+  // Curated articles are managed from the admin panel; fall back to the built-in ones
+  const [apiArticles, setApiArticles] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    axiosInstance.get("/articles")
+      .then((res) => {
+        const list = res?.data?.data?.articles || [];
+        if (alive && Array.isArray(list) && list.length) {
+          setApiArticles(list.map((a) => ({ ...a, id: a._id, message: a.summary })));
+          setArticleIndex(0);
+        }
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const curatedArticles = (apiArticles.length ? apiArticles : defaultArticles).map((a, i) => ({
+    ...a,
+    ...ARTICLE_COLORS[i % ARTICLE_COLORS.length],
+  }));
 
   const [reviewIndex, setReviewIndex] = useState(0);
   const [articleIndex, setArticleIndex] = useState(0);
@@ -404,7 +423,8 @@ const LandingPage = () => {
   };
 
   const copyReferralCode = async () => {
-    const link = `${window.location.origin}/login`;
+    // Signed-in members share their own link, so the free month is credited to them
+    const link = localStorage.getItem("token") ? await getInviteLink() : `${window.location.origin}/login`;
     const text = `Hey,\nI came across the "Mental Swasthya" platform, which offers wellness tools that truly help you find peace of mind. Register using the link below and get 14 days free!\n\n${link}`;
     if (navigator.share) {
       try {
@@ -427,7 +447,8 @@ const LandingPage = () => {
     { label: "Why Wellness", id: "why-wellness" },
     { label: "Tools", id: "tools" },
     { label: "Features", id: "features" },
-    { label: "Sign-up / Enquiry", id: "offer" },
+    { label: "Sign-up", id: "offer" },
+    { label: "Corporate Enquiry", id: "corporate" },
     { label: "Community", id: "community" },
     { label: "Contact", id: "contact" }
   ];
@@ -1590,9 +1611,11 @@ const LandingPage = () => {
                       {curatedArticles[articleIndex].category}
                     </span>
 
-                    <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.8)", display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <FiClock size={13} /> {curatedArticles[articleIndex].readTime}
-                    </span>
+                    {curatedArticles[articleIndex].readTime && (
+                      <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(255,255,255,0.8)", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <FiClock size={13} /> {curatedArticles[articleIndex].readTime}
+                      </span>
+                    )}
                   </div>
 
                   <h4 style={{
@@ -2106,6 +2129,17 @@ const LandingPage = () => {
         .navbar-links {
           display: flex;
           gap: 28px;
+        }
+
+        .brand-logo-text, .header-cta-btn { white-space: nowrap; }
+        /* Eight menu items: closer together on laptops, behind the menu button when they no longer fit */
+        @media (max-width: 1460px) {
+          .navbar-links { gap: 16px !important; }
+          .navbar-links button { font-size: 11px !important; letter-spacing: 0.05em !important; }
+        }
+        @media (max-width: 1200px) {
+          .navbar-links { display: none !important; }
+          .mobile-menu-btn { display: flex !important; }
         }
 
         @media (max-width: 1024px) {

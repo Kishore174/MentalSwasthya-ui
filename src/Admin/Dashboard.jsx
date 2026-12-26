@@ -10,6 +10,7 @@ import { MdSelfImprovement } from "react-icons/md";
 import { getBreathingHistory } from "../Api/breathingApi";
 import { getUserStreak } from "../Api/userApi";
 import { getFreezeAllowance } from "../utils/plan";
+import { getIntentionTime, getPlaySeconds, splitPractice } from "../utils/dailyProgress";
 import { useLocation, useNavigate } from "react-router-dom";
 
 const getHistoryPayload = (response) => {
@@ -134,6 +135,46 @@ const getPeriodDateRange = (period) => {
       return null;
   }
 };
+
+const DAY_MS = 86400000;
+
+// How many days the rings are measured against: the whole week or month, otherwise the days up to today
+const getPeriodDays = (period, firstPractice) => {
+  const range = getPeriodDateRange(period);
+  if (period === "this_week" || period === "last_week") return 7;
+  if (period === "this_month" || period === "last_month") {
+    return new Date(range.start.getFullYear(), range.start.getMonth() + 1, 0).getDate();
+  }
+  const start = new Date(range ? range.start : firstPractice);
+  start.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return Math.max(1, Math.round((today - start) / DAY_MS) + 1);
+};
+
+const formatMinutes = (seconds) => {
+  const minutes = seconds > 0 ? Math.max(1, Math.round(seconds / 60)) : 0;
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+};
+
+const OverviewRing = ({ label, color, days, periodDays, detail }) => (
+  <div className="flex flex-col items-center text-center">
+    <div className="relative w-24 h-24 flex items-center justify-center">
+      <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r="15.915" fill="none" stroke="#f3f4f6" strokeWidth="2.5" />
+        <circle cx="18" cy="18" r="15.915" fill="none" stroke={color} strokeWidth="3"
+          strokeDasharray={`${Math.min(days / periodDays, 1) * 100} 100`} strokeLinecap="round"
+          style={{ transition: "stroke-dasharray 0.8s ease" }} />
+      </svg>
+      <div className="absolute flex flex-col items-center">
+        <span className="text-lg font-black text-[#22331b]">{days}</span>
+        <span className="text-[7px] font-bold text-gray-400 uppercase tracking-wide">/ {periodDays} {periodDays === 1 ? "Day" : "Days"}</span>
+      </div>
+    </div>
+    <span className="text-[10px] font-black text-gray-500 mt-2">{label}</span>
+    <span className="text-[11px] font-semibold text-[#66785c] mt-0.5">{detail}</span>
+  </div>
+);
 
 const CustomPeriodDropdown = ({ selectedPeriod, onSelectPeriod }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -562,10 +603,7 @@ const MilestoneAchievementsCard = () => {
 };
 
 // Semi-circle gauge: streak freezes left (of the plan allowance) beside the current streak number.
-const StreakFreezeGauge = ({ streak, freezesLeft, freezeCap, nextFreezeOn }) => {
-  const nextFreezeText = nextFreezeOn
-    ? new Date(`${nextFreezeOn}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" })
-    : "";
+const StreakFreezeGauge = ({ streak, freezesLeft, freezeCap, daysToNextFreeze }) => {
   const cap = Math.max(freezeCap, freezesLeft, 1);
   const pct = Math.min(freezesLeft / cap, 1);
   const arcLen = Math.PI * 40; // semicircle of radius 40
@@ -597,7 +635,9 @@ const StreakFreezeGauge = ({ streak, freezesLeft, freezeCap, nextFreezeOn }) => 
           <span className="text-xs font-bold text-gray-400">day streak</span>
         </p>
         <p className="text-[11px] leading-snug text-[#66785c] mt-1">
-          {nextFreezeText ? `Next freeze back on ${nextFreezeText}` : "A missed day uses one automatically"}
+          {daysToNextFreeze
+            ? `${daysToNextFreeze} more day${daysToNextFreeze === 1 ? "" : "s"} of practice to earn a freeze`
+            : "A missed day uses one automatically"}
         </p>
       </div>
     </div>
@@ -656,7 +696,7 @@ const Dashboard = () => {
           current: streak.currentStreak ?? 0,
           freezesLeft: Number(left) || 0,
           freezeCap: Number(streak.freezeLimit ?? streak.maxFreezes) || getFreezeAllowance(),
-          nextFreezeOn: streak.nextFreezeOn || null,
+          daysToNextFreeze: streak.daysToNextFreeze || null,
         });
       })
       .catch(() => { /* streak is optional on the dashboard; keep defaults */ });
@@ -699,93 +739,44 @@ const Dashboard = () => {
 
   const statsData = useMemo(() => {
     const range = getPeriodDateRange(selectedPeriod);
-
-    const isInRange = (dateValue) => {
-      if (!dateValue) return false;
-      if (selectedDate) return toDateInputValue(dateValue) === selectedDate;
-      if (!range) return true;
-      const d = new Date(dateValue);
-      return d >= range.start && d <= range.end;
+    const isInRange = (value) => {
+      const time = new Date(value).getTime();
+      if (!value || Number.isNaN(time)) return false;
+      if (selectedDate) return toDateInputValue(time) === selectedDate;
+      return !range || (time >= range.start && time <= range.end);
     };
 
-    // 1. Intentions Stats
-    let intentionsCount = 0;
-    let totalIntentions = 0;
+    let savedIntentions = [];
     try {
-      const intentions = JSON.parse(localStorage.getItem("mentalSwasthya:intentions") || "[]");
-      const filteredIntentions = intentions.filter(item => isInRange(item.date || item.timestamp));
-      totalIntentions = filteredIntentions.length;
-      const uniqueIntentionDays = new Set(
-        filteredIntentions.map(item => {
-          const d = new Date(item.date || item.timestamp || Date.now());
-          return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-        })
-      );
-      intentionsCount = uniqueIntentionDays.size;
+      savedIntentions = JSON.parse(localStorage.getItem("mentalSwasthya:intentions") || "[]").map(getIntentionTime);
     } catch (e) {
       console.error(e);
     }
-    const intentionsProgress = intentionsCount;
+    const { breathing, plays } = splitPractice(completedHistory); // silent meditation counts as meditation
+    const breathingTime = (session) => session.completedAt || session.createdAt;
 
-    // 2. Breathing Stats
-    const filteredBreathing = completedHistory.filter(session => isInRange(session.completedAt || session.createdAt));
-    const totalSeconds = filteredBreathing.reduce(
-      (total, session) => total + (session.durationSeconds || 0),
-      0
-    );
-    const breathingDays = new Set(
-      filteredBreathing.map((session) => toDateInputValue(session.completedAt || session.createdAt))
-    ).size;
-    const totalBreathingSessions = filteredBreathing.length;
+    const allTimes = [...savedIntentions, ...breathing.map(breathingTime), ...plays.map((p) => p.timestamp)]
+      .map((value) => new Date(value).getTime())
+      .filter((time) => time > 0);
+    const uniqueDays = (times) => new Set(times.map(toDateInputValue)).size;
 
-    const hrs = Math.floor(totalSeconds / 3600);
-    const mins = Math.floor((totalSeconds % 3600) / 60);
-    const secs = totalSeconds % 60;
-    const breathingTimeFormatted = hrs > 0 ? `${hrs}h ${mins}m ${secs}s` : `${mins}m ${secs}s`;
-
-    // 3. Play History (Meditation & Affirmation)
-    let playHistory = [];
-    try {
-      playHistory = JSON.parse(localStorage.getItem("mentalswasthya_play_history") || "[]");
-    } catch (e) {
-      console.error(e);
-    }
-
-    const filteredPlayHistory = playHistory.filter(item => isInRange(item.timestamp));
-
-    const getUniqueDaysForType = (type) => {
-      const filtered = filteredPlayHistory.filter(item => item.type === type);
-      const uniqueDays = new Set(
-        filtered.map(item => {
-          const d = new Date(item.timestamp || Date.now());
-          return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
-        })
-      );
-      return uniqueDays.size;
-    };
-
-    let meditationDays = getUniqueDaysForType("meditation");
-    let affirmationDays = getUniqueDaysForType("affirmation");
-
-    const totalAudioSessions = filteredPlayHistory.length;
-
-    const displayIntentions = totalIntentions;
-    const displayBreathing = totalBreathingSessions;
-    const displayAudio = totalAudioSessions;
-    const totalPractices = displayIntentions + displayBreathing + displayAudio;
+    const intentions = savedIntentions.filter(isInRange);
+    const breaths = breathing.filter((session) => isInRange(breathingTime(session)));
+    const playsInRange = plays.filter((play) => isInRange(play.timestamp));
+    const meditations = playsInRange.filter((play) => play.type === "meditation"); // guided, music and silent
+    const affirmations = playsInRange.filter((play) => play.type === "affirmation");
 
     return {
-      intentionsDays: intentionsProgress,
-      breathingDays,
-      breathingTime: breathingTimeFormatted,
-      breathingHrs: hrs,
-      breathingMins: mins,
-      meditationDays,
-      affirmationDays,
-      totalIntentions: displayIntentions,
-      totalBreathingSessions: displayBreathing,
-      totalAudioSessions: displayAudio,
-      totalPractices
+      periodDays: selectedDate ? 1 : getPeriodDays(selectedPeriod, Math.min(Date.now(), ...allTimes)),
+      intentionsDays: uniqueDays(intentions),
+      breathingDays: uniqueDays(breaths.map(breathingTime)),
+      meditationDays: uniqueDays(meditations.map((play) => play.timestamp)),
+      affirmationDays: uniqueDays(affirmations.map((play) => play.timestamp)),
+      intentionsSaved: intentions.length,
+      breathingSeconds: breaths.reduce((sum, session) => sum + (session.completedSeconds || session.durationSeconds || 0), 0),
+      meditationSeconds: meditations.reduce((sum, play) => sum + getPlaySeconds(play), 0),
+      affirmationsPlayed: affirmations.length,
+      totalPractices: intentions.length + breaths.length + playsInRange.length,
     };
   }, [completedHistory, selectedPeriod, selectedDate]);
 
@@ -849,19 +840,18 @@ const Dashboard = () => {
 
     // Collect every usage event as { date, minutes, login }
     const events = [];
-    completedHistory.forEach((session) => {
+    const { breathing, plays } = splitPractice(completedHistory);
+    breathing.forEach((session) => {
       const d = toDate(session.completedAt || session.createdAt);
-      if (d) events.push({ d, minutes: (session.completedSeconds || session.duration || 0) / 60 });
+      if (d) events.push({ d, minutes: (session.completedSeconds || session.durationSeconds || 0) / 60 });
+    });
+    plays.forEach((play) => {
+      const d = toDate(play.timestamp);
+      if (d) events.push({ d, minutes: getPlaySeconds(play) / 60 });
     });
     try {
-      JSON.parse(localStorage.getItem("mentalswasthya_play_history") || "[]").forEach((session) => {
-        const d = toDate(session.timestamp);
-        if (d) events.push({ d, minutes: (session.duration || 0) / 60 });
-      });
-    } catch (e) { }
-    try {
       JSON.parse(localStorage.getItem("mentalSwasthya:intentions") || "[]").forEach((item) => {
-        const d = toDate(item.date || item.timestamp);
+        const d = toDate(getIntentionTime(item));
         if (d) events.push({ d, minutes: 1 });
       });
     } catch (e) { }
@@ -994,81 +984,17 @@ const Dashboard = () => {
 
           <div className="grid grid-cols-2 sm:grid-cols-4 items-center justify-around gap-4 my-5 sm:my-6">
 
-            {/* Circle 1: Daily Intention (Teal) */}
-            <div className="flex flex-col items-center text-center">
-              <div className="relative w-24 h-24 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#f3f4f6" strokeWidth="2.5" />
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#e3a92b" strokeWidth="3"
-                    strokeDasharray={`${(statsData.intentionsDays / 31) * 100} 100`} strokeLinecap="round"
-                    style={{ transition: "stroke-dasharray 0.8s ease" }} />
-                </svg>
-                <div className="absolute flex flex-col items-center">
-                  <span className="text-lg font-black text-[#22331b]">{statsData.intentionsDays}</span>
-                  <span className="text-[7px] font-bold text-gray-400 uppercase tracking-wide">/ 31 Days</span>
-                </div>
-              </div>
-              <span className="text-[10px] font-black text-gray-500 mt-2">INTENTIONS</span>
-            </div>
-
-            {/* Circle 2: Guided Breathing (Blue) */}
-            <div className="flex flex-col items-center text-center">
-              <div className="relative w-24 h-24 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#f3f4f6" strokeWidth="2.5" />
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#2b93b3" strokeWidth="3"
-                    strokeDasharray={`${(statsData.breathingDays / 7) * 100} 100`} strokeLinecap="round"
-                    style={{ transition: "stroke-dasharray 0.8s ease" }} />
-                </svg>
-                <div className="absolute flex flex-col items-center">
-                  <span className="text-lg font-black text-[#22331b]">{statsData.breathingDays}</span>
-                  <span className="text-[7px] font-bold text-gray-400 uppercase tracking-wide">/ 7 Days</span>
-                </div>
-              </div>
-              <span className="text-[10px] font-black text-gray-500 mt-2">BREATHING</span>
-            </div>
-
-            {/* Circle 3: Mindful Meditation (Purple) */}
-            <div className="flex flex-col items-center text-center">
-              <div className="relative w-24 h-24 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#f3f4f6" strokeWidth="2.5" />
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#6a3f8c" strokeWidth="3"
-                    strokeDasharray={`${(statsData.meditationDays / 7) * 100} 100`} strokeLinecap="round"
-                    style={{ transition: "stroke-dasharray 0.8s ease" }} />
-                </svg>
-                <div className="absolute flex flex-col items-center">
-                  <span className="text-lg font-black text-[#22331b]">{statsData.meditationDays}</span>
-                  <span className="text-[7px] font-bold text-gray-400 uppercase tracking-wide">/ 7 Days</span>
-                </div>
-              </div>
-              <span className="text-[10px] font-black text-gray-500 mt-2">MEDITATION</span>
-            </div>
-
-            {/* Circle 4: Daily Affirmation (Orange) */}
-            <div className="flex flex-col items-center text-center">
-              <div className="relative w-24 h-24 flex items-center justify-center">
-                <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#f3f4f6" strokeWidth="2.5" />
-                  <circle cx="18" cy="18" r="15.915" fill="none" stroke="#4a7f2e" strokeWidth="3"
-                    strokeDasharray={`${(statsData.affirmationDays / 7) * 100} 100`} strokeLinecap="round"
-                    style={{ transition: "stroke-dasharray 0.8s ease" }} />
-                </svg>
-                <div className="absolute flex flex-col items-center">
-                  <span className="text-lg font-black text-[#22331b]">{statsData.affirmationDays}</span>
-                  <span className="text-[7px] font-bold text-gray-400 uppercase tracking-wide">/ 7 Days</span>
-                </div>
-              </div>
-              <span className="text-[10px] font-black text-gray-500 mt-2">AFFIRMATIONS</span>
-            </div>
-
+            <OverviewRing label="INTENTIONS" color="#e3a92b" days={statsData.intentionsDays} periodDays={statsData.periodDays} detail={`${statsData.intentionsSaved} saved`} />
+            <OverviewRing label="BREATHING" color="#2b93b3" days={statsData.breathingDays} periodDays={statsData.periodDays} detail={formatMinutes(statsData.breathingSeconds)} />
+            <OverviewRing label="MEDITATION" color="#6a3f8c" days={statsData.meditationDays} periodDays={statsData.periodDays} detail={formatMinutes(statsData.meditationSeconds)} />
+            <OverviewRing label="AFFIRMATIONS" color="#4a7f2e" days={statsData.affirmationDays} periodDays={statsData.periodDays} detail={`${statsData.affirmationsPlayed} played`} />
           </div>
 
           <StreakFreezeGauge
             streak={streakInfo.current}
             freezesLeft={streakInfo.freezesLeft}
             freezeCap={streakInfo.freezeCap}
-            nextFreezeOn={streakInfo.nextFreezeOn}
+            daysToNextFreeze={streakInfo.daysToNextFreeze}
           />
 
           <div className="flex justify-center border-t border-gray-100/60 pt-3">

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   FiBookOpen,
   FiPlus,
@@ -108,6 +109,7 @@ const PROMPT_KITS = [
 
 const IntentionsScreen = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [intentionText, setIntentionText] = useState("");
   // Privacy eye: hides the text on screen (like a password field) so it can't be read over a shoulder
   const [hideYesterday, setHideYesterday] = useState(false);
@@ -198,6 +200,7 @@ const IntentionsScreen = () => {
 
     const newIntention = {
       id: Date.now(),
+      timestamp: Date.now(),
       text: intentionText.trim(),
       date: new Date().toLocaleDateString("en-IN", {
         weekday: "long",
@@ -214,6 +217,8 @@ const IntentionsScreen = () => {
     localStorage.setItem("mentalSwasthya:intentions", JSON.stringify(updated));
     setIntentionText("");
     toast.success("Today's intention saved to your journal!");
+    // Same as the other wellness tools: back to the dashboard to pick the next one
+    navigate("/app", { state: { fromTool: true }, replace: true });
   };
 
   const handleReflectionSubmit = (e) => {

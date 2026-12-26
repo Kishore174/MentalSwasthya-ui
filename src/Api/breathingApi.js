@@ -8,8 +8,9 @@ export const completeBreathingSession = (sessionId, data) => {
   return axiosInstance.post(`/breathing/complete/${sessionId}`, data);
 };
 
+// The server sends only the last 20 unless asked for more, too few for monthly and yearly totals
 export const getBreathingHistory = () => {
-  return axiosInstance.get("/breathing/history");
+  return axiosInstance.get("/breathing/history", { params: { limit: 2000 } });
 };
 
 export const getCustomBreathingPresets = () => {

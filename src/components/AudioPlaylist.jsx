@@ -5,11 +5,12 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import {
   FiPlay, FiPause, FiSkipBack, FiSkipForward, FiRepeat, FiShuffle,
   FiVolume2, FiVolumeX, FiPlus, FiTrash2, FiFolder, FiInfo, FiCheck,
-  FiSearch, FiSliders, FiFilter, FiClock, FiX, FiLock, FiUpload
+  FiSearch, FiSliders, FiFilter, FiClock, FiX, FiUpload
 } from 'react-icons/fi';
 import { FaHeart, FaRegHeart } from 'react-icons/fa';
 import { axiosInstance } from '../Api/config';
 import ConfirmDialog from './ConfirmDialog';
+import PremiumLock from './PremiumLock';
 
 /* ─── IndexedDB Constants & Helpers ──────────────────────── */
 const DB_NAME = "MentalSwasthyaAudioPlaylistDB";
@@ -827,7 +828,7 @@ const AudioPlaylist = ({
                     id: "custom",
                     label: (
                       <span className="inline-flex items-center gap-1.5">
-                        {isPremium() ? <FiUpload size={14} aria-hidden="true" /> : <FiLock size={14} className="text-yellow-500" aria-hidden="true" />}
+                        {isPremium() ? <FiUpload size={14} aria-hidden="true" /> : <PremiumLock />}
                         Personal
                       </span>
                     ),
@@ -840,7 +841,7 @@ const AudioPlaylist = ({
                       key={filter.id}
                       onClick={() => {
                         if (filter.id === "custom" && !isPremium()) {
-                          toast(PREMIUM_MESSAGE, { icon: "🔒" });
+                          toast(PREMIUM_MESSAGE, { icon: <PremiumLock size={18} /> });
                           navigate("/app/subscription");
                           return;
                         }
@@ -1321,6 +1322,7 @@ const AudioPlaylist = ({
                 id: currentTrack._id,
                 title: currentTrack.title,
                 type: apiEndpoint.includes("meditation") ? "meditation" : "affirmation",
+                duration: Math.round(audioRef.current?.duration) || currentTrack.duration || 0,
                 timestamp: Date.now()
               });
               localStorage.setItem(historyKey, JSON.stringify(list));
@@ -1328,7 +1330,8 @@ const AudioPlaylist = ({
               console.error("Failed to log play session:", err);
             }
             setIsPlaying(false);
-            handleNext();
+            // Finished: back to the dashboard, like the other wellness tools, instead of starting the next track
+            navigate("/app", { state: { fromTool: true }, replace: true });
           }}
         />
       )}

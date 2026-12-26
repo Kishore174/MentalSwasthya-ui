@@ -18,6 +18,7 @@ import { useNavigate } from "react-router-dom";
 import CompletionScreen from "../components/CompletionScreen";
 import { getTodayProgress, recordBreathingToday } from "../utils/dailyProgress";
 import { isPremium, PREMIUM_MESSAGE } from "../utils/plan";
+import PremiumLock from "../components/PremiumLock";
 import { toast } from "react-hot-toast";
 import { playBell } from "../utils/audioUtils";
 import { triggerVibrate } from "../utils/haptics";
@@ -1082,7 +1083,7 @@ const MeditationScreen = () => {
             type="button"
             onClick={() => {
               if (!isPremium()) {
-                toast(PREMIUM_MESSAGE, { icon: "🔒" });
+                toast(PREMIUM_MESSAGE, { icon: <PremiumLock size={18} /> });
                 navigate("/app/subscription");
                 return;
               }
@@ -1095,7 +1096,9 @@ const MeditationScreen = () => {
               : "bg-white text-gray-400 hover:text-[#7d9667]"
               }`}
           >
-            {isPremium() ? "Custom" : <><span aria-hidden="true">🔒</span> Custom</>}
+            <span className="inline-flex items-center justify-center gap-1.5">
+              {!isPremium() && <PremiumLock />} Custom
+            </span>
           </button>
           </div>
         </div>

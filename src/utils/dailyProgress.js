@@ -15,6 +15,34 @@ const isToday = (value) => {
   return !Number.isNaN(d.getTime()) && d.toDateString() === new Date().toDateString();
 };
 
+// When an intention was written. Older entries only kept a display date that can't be read back; their id is the time.
+export const getIntentionTime = (item) => {
+  const time = new Date(item?.timestamp || item?.date).getTime();
+  return Number.isNaN(time) ? item?.id : time;
+};
+
+const DEFAULT_TRACK_SECONDS = 180; // older history entries have no length
+export const getPlaySeconds = (play) => play.duration || DEFAULT_TRACK_SECONDS;
+
+const SILENT = "Silent Meditation";
+
+// Splits what was practised into breathing sessions and played/meditated ones. Silent meditation is saved on the
+// server with the breathing sessions and also on this device, so it is moved to meditation and counted once.
+export const splitPractice = (completedSessions) => {
+  const timeOf = (s) => new Date(s.completedAt || s.createdAt).getTime();
+  const silentSaved = completedSessions.filter((s) => s.technique === SILENT);
+  const silent = silentSaved.map((s) => ({
+    type: "meditation",
+    silent: true,
+    duration: s.completedSeconds || s.durationSeconds || 0,
+    timestamp: timeOf(s),
+  }));
+  const local = readList("mentalswasthya_play_history").filter(
+    (p) => !p.silent || !silent.some((s) => Math.abs(s.timestamp - p.timestamp) < 120000)
+  );
+  return { breathing: completedSessions.filter((s) => s.technique !== SILENT), plays: [...local, ...silent] };
+};
+
 const BREATH_KEY = "ms_daily_breathing";
 
 // Call when a breathing session finishes so the last page can show today's total.
@@ -31,11 +59,11 @@ const minutesLabel = (seconds) => (seconds > 0 ? `${Math.max(1, Math.round(secon
 const countLabel = (n) => (n > 0 ? `${n} done` : "Not yet");
 
 export const getTodayProgress = () => {
-  const intentions = readList("mentalSwasthya:intentions").filter((i) => isToday(i.date || i.timestamp)).length;
+  const intentions = readList("mentalSwasthya:intentions").filter((i) => isToday(getIntentionTime(i))).length;
   const plays = readList("mentalswasthya_play_history").filter((p) => isToday(p.timestamp));
   const medSeconds = plays
     .filter((p) => !p.silent && (p.playlistType === "/meditation" || p.type === "meditation")) // silent sessions are added below
-    .reduce((sum, p) => sum + (p.duration || 180), 0); // history entries without a duration count as ~3 min
+    .reduce((sum, p) => sum + getPlaySeconds(p), 0);
   const affirmations = plays.filter((p) => p.playlistType === "/affirmation" || p.type === "affirmation").length;
 
   let breathingSeconds = 0;
