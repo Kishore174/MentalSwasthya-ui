@@ -35,51 +35,74 @@ const FEATURED_PROMPTS = [
   "What is a positive belief about yourself that you want to carry into your day?"
 ];
 
+// Ready-made intentions, grouped by theme. Each one can be selected on its own.
 const PROMPT_KITS = [
   {
-    title: "My Core Values",
-    desc: "Ground your intentions around your guiding principles and character.",
-    template: "My core value for today: ",
-    icon: FiHeart,
-    color: "#e16b5a",
-    bgColor: "#fdf4f3",
-    borderColor: "#f7d5d0",
-  },
-  {
-    title: "Random Acts of Kindness",
-    desc: "Small thoughtful gestures to uplift someone else's day.",
-    template: "A random act of kindness I will perform today: ",
-    icon: FiSmile,
-    color: "#d97706",
-    bgColor: "#fffbeb",
-    borderColor: "#fde68a",
-  },
-  {
-    title: "Mindfulness & Breath Work",
-    desc: "Simple descriptions of nature, breath, and intentional presence.",
-    template: "Mindfulness Focus: Today I will take 3 deep breaths whenever I transition between tasks.",
-    icon: FiClock,
-    color: "#059669",
-    bgColor: "#ecfdf5",
-    borderColor: "#a7f3d0",
-  },
-  {
-    title: "Self-Compassion & Healing",
-    desc: "Gentle reminders to treat yourself with warmth during challenges.",
-    template: "Self-Compassion Commitment: I choose to speak to myself with kindness today, especially when...",
+    title: "Emotional Well-being & Calm",
     icon: FiSun,
     color: "#2563eb",
     bgColor: "#eff6ff",
     borderColor: "#bfdbfe",
+    prompts: [
+      "Today, I choose peace over stress and calm over chaos.",
+      "I intend to meet this day as it comes, with patience and grace.",
+      "Today, I give myself permission to slow down and rest.",
+      "I will respond, not react, to challenging situations today.",
+      "I intend to release all negative thoughts and focus on what serves me.",
+    ],
   },
   {
-    title: "Gratitude & Grounding",
-    desc: "Anchoring yourself in simple moments of daily appreciation.",
-    template: "3 things I am deeply grateful for right now: ",
+    title: "Self-Compassion & Personal Growth",
+    icon: FiHeart,
+    color: "#c2412d",
+    bgColor: "#fdf4f3",
+    borderColor: "#f7d5d0",
+    prompts: [
+      "I will treat myself with the same kindness I show to others.",
+      "Today, I allow myself to feel my emotions without judgment.",
+      "I am proud of the progress I've made and excited for what's to come.",
+      "I intend to honor my body and nourish it with love and care.",
+      "I will celebrate my small wins today, no matter how tiny.",
+    ],
+  },
+  {
+    title: "Mindfulness & Presence",
+    icon: FiClock,
+    color: "#047857",
+    bgColor: "#ecfdf5",
+    borderColor: "#a7f3d0",
+    prompts: [
+      "I intend to be fully present in each moment today.",
+      "Today, I will focus on the tiny sparkling moments in my day.",
+      "I intend to listen to my inner voice and intuition.",
+      "I will stay in my heart today, not in my head.",
+      "I will honor myself by noticing each transition between activities.",
+    ],
+  },
+  {
+    title: "Relationships & Boundaries",
+    icon: FiSmile,
+    color: "#b45309",
+    bgColor: "#fffbeb",
+    borderColor: "#fde68a",
+    prompts: [
+      "My intention is to spread kindness and connect deeply with others.",
+      "Today, I will respect my own boundaries and say 'no' when needed.",
+      "I will be a good listener and give others my full attention.",
+      "I intend to surround myself with people who support and uplift me.",
+    ],
+  },
+  {
+    title: "Focus & Productivity (The Kinder Way)",
     icon: FiSparkles,
     color: "#7c3aed",
     bgColor: "#f5f3ff",
     borderColor: "#ddd6fe",
+    prompts: [
+      "Today, I will respect my energy levels and do what matters most.",
+      "I intend to stay focused on my path without comparing it to others.",
+      "I don't have to do everything—just the next right thing.",
+    ],
   },
 ];
 
@@ -141,6 +164,29 @@ const IntentionsScreen = () => {
     }
     toast.success("Prompt added to your writing space!");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  // A prompt counts as selected while it is a line of today's intention, so editing or saving the text updates the cards
+  const intentionLines = intentionText.split("\n").map((line) => line.trim());
+  const selectedCount = PROMPT_KITS.reduce(
+    (total, kit) => total + kit.prompts.filter((prompt) => intentionLines.includes(prompt)).length,
+    0
+  );
+
+  const togglePrompt = (prompt) => {
+    if (intentionLines.includes(prompt)) {
+      setIntentionText(intentionText.split("\n").filter((line) => line.trim() !== prompt).join("\n"));
+    } else {
+      setIntentionText(intentionText.trim() ? `${intentionText.trimEnd()}\n${prompt}` : prompt);
+    }
+  };
+
+  const showWritingSpace = () => {
+    setWritingTab("journal");
+    // Wait for the writing tab to appear before scrolling to it
+    setTimeout(() => {
+      document.getElementById("intention-journal")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 50);
   };
 
   const handleSave = (e) => {
@@ -902,7 +948,7 @@ const IntentionsScreen = () => {
             DAILY PROMPTS & INSPIRATION
           </h2>
           <p style={{ fontSize: 13, color: "#66785c" }}>
-            Explore curated prompts and templates. Click any prompt to seamlessly insert it into your writing space above.
+            Select the intentions that speak to you. They are added to your writing space above; tap again to remove one.
           </p>
         </div>
 
@@ -991,91 +1037,125 @@ const IntentionsScreen = () => {
           </div>
         </div>
 
-        {/* ── Curated Prompt Kits Grid ── */}
+        {/* ── Selectable intentions, by theme ── */}
         <div style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(300px, 100%), 1fr))",
           gap: 16
         }}>
-          {PROMPT_KITS.map((kit, idx) => {
+          {PROMPT_KITS.map((kit, kitIndex) => {
             const Icon = kit.icon;
             return (
               <div
-                key={idx}
-                onClick={() => handleApplyPromptToJournal(kit.template)}
-                role="button"
-                tabIndex={0}
-                aria-label={`Use template: ${kit.title}`}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" || e.key === " ") {
-                    e.preventDefault();
-                    handleApplyPromptToJournal(kit.template);
-                  }
-                }}
+                key={kit.title}
+                role="group"
+                aria-labelledby={`prompt-kit-${kitIndex}`}
                 className="p-4 sm:px-[22px] sm:py-5"
                 style={{
                   background: "#ffffff",
                   border: `1px solid ${kit.borderColor}`,
                   borderRadius: 20,
-                  cursor: "pointer",
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "space-between",
-                  gap: 12,
-                  boxShadow: "0 4px 14px rgba(0,0,0,0.03)",
-                  transition: "all 0.25s ease"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = "translateY(-3px)";
-                  e.currentTarget.style.boxShadow = "0 10px 24px rgba(0,0,0,0.08)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = "none";
-                  e.currentTarget.style.boxShadow = "0 4px 14px rgba(0,0,0,0.03)";
+                  boxShadow: "0 4px 14px rgba(0,0,0,0.03)"
                 }}
               >
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
-                    <div aria-hidden="true" style={{
-                      flexShrink: 0,
-                      width: 36,
-                      height: 36,
-                      borderRadius: 12,
-                      background: kit.bgColor,
-                      border: `1px solid ${kit.borderColor}`,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      color: kit.color
-                    }}>
-                      <Icon size={18} />
-                    </div>
-                    <h3 style={{ fontSize: 14, fontWeight: 700, color: "#1e3019" }}>
-                      {kit.title}
-                    </h3>
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 12 }}>
+                  <div aria-hidden="true" style={{
+                    flexShrink: 0,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 12,
+                    background: kit.bgColor,
+                    border: `1px solid ${kit.borderColor}`,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    color: kit.color
+                  }}>
+                    <Icon size={18} />
                   </div>
-                  <p style={{ fontSize: 12, color: "#66785c", lineHeight: 1.5 }}>
-                    {kit.desc}
-                  </p>
+                  <h3 id={`prompt-kit-${kitIndex}`} style={{ fontSize: 14, fontWeight: 700, color: "#1e3019", lineHeight: 1.35 }}>
+                    {kit.title}
+                  </h3>
                 </div>
 
-                <div style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  paddingTop: 10,
-                  borderTop: "1px dashed #e8efe2",
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  color: kit.color
-                }}>
-                  <span>Use Template</span>
-                  <span>+</span>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {kit.prompts.map((prompt) => {
+                    const selected = intentionLines.includes(prompt);
+                    return (
+                      <button
+                        key={prompt}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => togglePrompt(prompt)}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 10,
+                          width: "100%",
+                          minHeight: 44,
+                          padding: "9px 12px",
+                          borderRadius: 12,
+                          border: `1px solid ${selected ? kit.color : "#e8efe2"}`,
+                          background: selected ? kit.bgColor : "#ffffff",
+                          color: selected ? "#1e3019" : "#4d5f44",
+                          fontSize: 13,
+                          lineHeight: 1.45,
+                          textAlign: "left",
+                          cursor: "pointer",
+                          transition: "background 0.2s, border-color 0.2s"
+                        }}
+                      >
+                        <span aria-hidden="true" style={{
+                          flexShrink: 0,
+                          width: 22,
+                          height: 22,
+                          borderRadius: "50%",
+                          border: `1.5px solid ${selected ? kit.color : kit.borderColor}`,
+                          background: selected ? kit.color : "#ffffff",
+                          color: selected ? "#ffffff" : kit.color,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center"
+                        }}>
+                          {selected ? <FiCheck size={13} /> : <FiPlus size={13} />}
+                        </span>
+                        <span>{prompt}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             );
           })}
         </div>
+
+        {/* Stays in view while choosing, so there is always a way back up to save */}
+        {selectedCount > 0 && (
+          <div style={{ position: "sticky", bottom: 12, marginTop: 16, display: "flex", justifyContent: "center", zIndex: 10 }}>
+            <button
+              type="button"
+              onClick={showWritingSpace}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 8,
+                minHeight: 46,
+                padding: "10px 22px",
+                borderRadius: 99,
+                border: "none",
+                background: "#1e382b",
+                color: "#ffffff",
+                fontSize: 13,
+                fontWeight: 700,
+                cursor: "pointer",
+                boxShadow: "0 8px 22px rgba(30,56,43,0.3)"
+              }}
+            >
+              <FiEdit3 size={15} aria-hidden="true" />
+              {selectedCount} selected · Review &amp; save
+            </button>
+          </div>
+        )}
 
       </section>
 
