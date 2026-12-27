@@ -881,26 +881,28 @@ const MeditationScreen = () => {
               <p className="mt-4 text-[11px] font-black uppercase tracking-[0.3em] text-[#a8c896]">Get ready</p>
             )}
 
-            {/* Horizontal Session Progress Bar */}
-            <div className="w-full max-w-xs sm:max-w-sm mt-5 mb-2">
-              <div className={`flex items-center justify-between text-[11px] font-bold text-white/60 mb-1.5 ${isCountingDown ? "invisible" : ""}`}>
-                <span>0%</span>
-                <span className="text-[#a8c896] font-extrabold">{Math.round(progress)}%</span>
-              </div>
-              <div
-                className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-inner"
-                role="progressbar"
-                aria-label="Session progress"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.round(progress)}
-              >
+            {/* Horizontal Session Progress Bar (shown once session starts) */}
+            {!isCountingDown && (
+              <div className="w-full max-w-xs sm:max-w-sm mt-5 mb-2">
+                <div className="flex items-center justify-between text-[11px] font-bold text-white/60 mb-1.5">
+                  <span>0%</span>
+                  <span className="text-[#a8c896] font-extrabold">{Math.round(progress)}%</span>
+                </div>
                 <div
-                  className="h-full bg-gradient-to-r from-[#7d9667] to-[#a8c896] rounded-full transition-all duration-500 shadow-[0_0_12px_rgba(168,200,150,0.6)]"
-                  style={{ width: `${progress}%` }}
-                ></div>
+                  className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden p-0.5 border border-white/10 shadow-inner"
+                  role="progressbar"
+                  aria-label="Session progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={Math.round(progress)}
+                >
+                  <div
+                    className="h-full bg-gradient-to-r from-[#7d9667] to-[#a8c896] rounded-full transition-all duration-500 shadow-[0_0_12px_rgba(168,200,150,0.6)]"
+                    style={{ width: `${progress}%` }}
+                  ></div>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Bottom bar with controls */}

@@ -111,9 +111,8 @@ const IntentionsScreen = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [intentionText, setIntentionText] = useState("");
-  // Privacy eye: hides the text on screen (like a password field) so it can't be read over a shoulder
-  const [hideYesterday, setHideYesterday] = useState(false);
-  const [hideJournal, setHideJournal] = useState(false);
+  const [showIntention, setShowIntention] = useState(true);
+  const [showReflection, setShowReflection] = useState(true);
   const [intentions, setIntentions] = useState([]);
   const [promptIndex, setPromptIndex] = useState(0);
 
@@ -121,6 +120,18 @@ const IntentionsScreen = () => {
   const [writingTab, setWritingTab] = useState("reflection"); // 'reflection' | 'journal'
   const [reflectionOutcome, setReflectionOutcome] = useState("fully_realized"); // 'fully_realized' | 'progress_made' | 'pivot_shifted' | 'not_met'
   const [reflectionText, setReflectionText] = useState("");
+
+  useEffect(() => {
+    if (!reflectionText) return;
+    const timer = setTimeout(() => setShowReflection(false), 5000);
+    return () => clearTimeout(timer);
+  }, [reflectionText, showReflection]);
+
+  useEffect(() => {
+    if (!intentionText) return;
+    const timer = setTimeout(() => setShowIntention(false), 5000);
+    return () => clearTimeout(timer);
+  }, [intentionText, showIntention]);
 
   // Today's formatted date string
   const todayDateString = new Date().toLocaleDateString("en-US", {
@@ -540,14 +551,39 @@ const IntentionsScreen = () => {
                   background: "#ffffff",
                   border: "1px solid #d6d0c4",
                   borderRadius: 16,
-                  padding: "12px 14px",
-                  boxShadow: "inset 0 1px 4px rgba(0,0,0,0.02)"
+                  padding: "12px 38px 12px 14px",
+                  boxShadow: "inset 0 1px 4px rgba(0,0,0,0.02)",
+                  position: "relative"
                 }}>
+                  <button
+                    type="button"
+                    onClick={() => setShowReflection((prev) => !prev)}
+                    aria-label={showReflection ? "Hide reflection text" : "Show reflection text"}
+                    title={showReflection ? "Hide text" : "Show text"}
+                    style={{
+                      position: "absolute",
+                      top: 10,
+                      right: 10,
+                      background: "transparent",
+                      border: "none",
+                      color: "#7a8572",
+                      cursor: "pointer",
+                      padding: 4,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center"
+                    }}
+                  >
+                    {showReflection ? <FiEye size={16} /> : <FiEyeOff size={16} />}
+                  </button>
                   <textarea
                     id="intention-reflection"
                     aria-label="Reflection on yesterday's intention"
                     value={reflectionText}
-                    onChange={(e) => setReflectionText(e.target.value)}
+                    onChange={(e) => {
+                      setReflectionText(e.target.value);
+                      setShowReflection(true);
+                    }}
                     placeholder="Add your reflections on all outcomes..."
                     className="text-base sm:text-[13px]"
                     style={{
@@ -558,6 +594,7 @@ const IntentionsScreen = () => {
                       fontFamily: "'DM Sans', sans-serif",
                       color: "#293822",
                       resize: "none",
+                      WebkitTextSecurity: showReflection ? "none" : "disc",
                       background: "transparent"
                     }}
                   />
@@ -834,9 +871,30 @@ const IntentionsScreen = () => {
                   textTransform: "uppercase",
                   marginBottom: 12,
                   borderBottom: "1px solid #ebd9be",
-                  paddingBottom: 6
+                  paddingBottom: 6,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between"
                 }}>
-                  JOURNAL
+                  <span>JOURNAL</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowIntention((prev) => !prev)}
+                    aria-label={showIntention ? "Hide journal text" : "Show journal text"}
+                    title={showIntention ? "Hide text" : "Show text"}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#7a8572",
+                      cursor: "pointer",
+                      padding: 4,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center"
+                    }}
+                  >
+                    {showIntention ? <FiEye size={16} /> : <FiEyeOff size={16} />}
+                  </button>
                 </div>
 
                 {/* Lined Textarea */}
@@ -845,7 +903,10 @@ const IntentionsScreen = () => {
                   aria-label="Today's intention"
                   className="text-base sm:text-[14.5px]"
                   value={intentionText}
-                  onChange={(e) => setIntentionText(e.target.value)}
+                  onChange={(e) => {
+                    setIntentionText(e.target.value);
+                    setShowIntention(true);
+                  }}
                   placeholder="My deep intention for today is to move through the morning calmly, to take a proper break, and to express my gratitude to the people I work with..."
                   style={{
                     width: "100%",
@@ -858,6 +919,7 @@ const IntentionsScreen = () => {
                     lineHeight: "28px",
                     color: "#293822",
                     resize: "none",
+                    WebkitTextSecurity: showIntention ? "none" : "disc",
                     backgroundImage: "linear-gradient(transparent 27px, #ebd9be 28px)",
                     backgroundSize: "100% 28px",
                     ...(hideJournal ? { color: "transparent", caretColor: "#293822", textShadow: "0 0 9px rgba(41,56,34,0.75)" } : {})

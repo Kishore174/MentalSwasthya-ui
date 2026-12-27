@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from "react";
-import { FiMail, FiPhone, FiMapPin, FiSend, FiCheckCircle, FiChevronDown, FiShield } from "react-icons/fi";
+import React, { useState, useEffect, useRef } from "react";
+import { FiMail, FiPhone, FiMapPin, FiSend, FiCheckCircle, FiChevronDown, FiShield, FiImage, FiX } from "react-icons/fi";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../context/AuthContext";
+import { axiosInstance } from "../Api/config";
 
 // Grievance Redressal details required under the DPDP Act.
 // Update the officer name / email / response time here if they differ from the defaults.
@@ -22,6 +23,32 @@ const ContactScreen = () => {
     message: ""
   });
   const [submitting, setSubmitting] = useState(false);
+  const [attachment, setAttachment] = useState(null);
+  const [attachmentPreview, setAttachmentPreview] = useState("");
+  const fileInputRef = useRef(null);
+
+  const handleAttachmentChange = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file (PNG, JPG, WebP).");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("Image must be under 5 MB.");
+      return;
+    }
+    setAttachment(file);
+    const reader = new FileReader();
+    reader.onload = () => setAttachmentPreview(String(reader.result || ""));
+    reader.readAsDataURL(file);
+  };
+
+  const clearAttachment = () => {
+    setAttachment(null);
+    setAttachmentPreview("");
+  };
 
   // Automatically sync name & email when user data is available
   useEffect(() => {
@@ -34,7 +61,7 @@ const ContactScreen = () => {
     }
   }, [user]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.email || !formData.message) {
       toast.error("Please fill in all fields.");
@@ -42,11 +69,20 @@ const ContactScreen = () => {
     }
 
     setSubmitting(true);
-    setTimeout(() => {
-      // Simulate save
-      const existing = JSON.parse(localStorage.getItem("mentalswasthya_contact_messages") || "[]");
-      existing.push({ ...formData, date: Date.now() });
-      localStorage.setItem("mentalswasthya_contact_messages", JSON.stringify(existing));
+    try {
+      if (attachment) {
+        const payload = new FormData();
+        payload.append("name", formData.name);
+        payload.append("email", formData.email);
+        payload.append("subject", formData.subject);
+        payload.append("message", formData.message);
+        payload.append("attachment", attachment);
+        await axiosInstance.post("/support/contact", payload, {
+          headers: { "Content-Type": "multipart/form-data" },
+        });
+      } else {
+        await axiosInstance.post("/support/contact", formData);
+      }
 
       toast.success("Thank you! Your message has been received.");
       setFormData({
@@ -55,8 +91,13 @@ const ContactScreen = () => {
         subject: "general",
         message: ""
       });
+      clearAttachment();
+    } catch (err) {
+      console.error("Failed to submit contact message:", err);
+      toast.error(err?.response?.data?.message || "Failed to send message. Please try again.");
+    } finally {
       setSubmitting(false);
-    }, 1000);
+    }
   };
 
   return (
@@ -189,6 +230,52 @@ const ContactScreen = () => {
                 onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                 className="w-full rounded-2xl border border-gray-200 bg-gray-50/50 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-[#7d9667] focus:bg-white transition-all text-[#22331b] resize-none"
               />
+            </div>
+
+            {/* Optional Screenshot / Image Attachment */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#66785c]">Attach Screenshot (Optional)</label>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleAttachmentChange}
+                className="hidden"
+              />
+              {attachment ? (
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#dce8d5] bg-[#f7faf5] p-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {attachmentPreview && (
+                      <img
+                        src={attachmentPreview}
+                        alt="Attachment preview"
+                        className="w-12 h-12 rounded-xl object-cover border border-gray-200 shrink-0"
+                      />
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[#22331b] truncate">{attachment.name}</p>
+                      <p className="text-[11px] text-[#66785c]">{(attachment.size / 1024).toFixed(1)} KB</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearAttachment}
+                    aria-label="Remove attachment"
+                    className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 transition-colors shrink-0"
+                  >
+                    <FiX size={16} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="w-full flex items-center justify-center gap-2 rounded-2xl border border-dashed border-gray-300 hover:border-[#7d9667] bg-gray-50/50 hover:bg-[#f7faf5] py-3 px-4 text-xs font-bold text-[#66785c] hover:text-[#456134] transition-all cursor-pointer"
+                >
+                  <FiImage size={16} />
+                  <span>Upload screenshot or image (PNG, JPG, max 5 MB)</span>
+                </button>
+              )}
             </div>
 
             <button
