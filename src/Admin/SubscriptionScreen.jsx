@@ -822,7 +822,7 @@ const SubscriptionScreen = () => {
                 By stopping auto-debit, your card or bank account will <strong>not</strong> be automatically charged on <strong>{formattedRenewDate}</strong>.
               </p>
               <p className="text-xs text-gray-500 mt-2 leading-relaxed">
-                Your premium benefits remain fully active through <strong>{formattedRenewDate}</strong>. You can resume auto-debit at any time before that date.
+                Your benefits remain fully active through <strong>{formattedRenewDate}</strong>. You can resume auto-debit at any time before that date.
               </p>
             </div>
 
