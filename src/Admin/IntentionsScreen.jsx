@@ -111,6 +111,8 @@ const IntentionsScreen = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [intentionText, setIntentionText] = useState("");
+  // Privacy eyes: hide the text on screen so it can't be read over a shoulder
+  const [hideYesterday, setHideYesterday] = useState(false);
   const [showIntention, setShowIntention] = useState(true);
   const [showReflection, setShowReflection] = useState(true);
   const [intentions, setIntentions] = useState([]);
@@ -835,31 +837,6 @@ const IntentionsScreen = () => {
                 flexDirection: "column",
                 boxShadow: "inset 0 2px 6px rgba(0,0,0,0.02)"
               }}>
-                <button
-                  type="button"
-                  onClick={() => setHideJournal((v) => !v)}
-                  aria-label={hideJournal ? "Show journal text" : "Hide journal text"}
-                  aria-pressed={hideJournal}
-                  style={{
-                    position: "absolute",
-                    top: 10,
-                    right: 10,
-                    width: 30,
-                    height: 30,
-                    borderRadius: "50%",
-                    background: "#ffffff",
-                    border: "1px solid #ebd9be",
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "#a48e71",
-                    cursor: "pointer",
-                    zIndex: 1
-                  }}
-                >
-                  {hideJournal ? <FiEyeOff size={15} /> : <FiEye size={15} />}
-                </button>
-
                 {/* Journal Watermark Title */}
                 <div style={{
                   textAlign: "center",
@@ -922,7 +899,6 @@ const IntentionsScreen = () => {
                     WebkitTextSecurity: showIntention ? "none" : "disc",
                     backgroundImage: "linear-gradient(transparent 27px, #ebd9be 28px)",
                     backgroundSize: "100% 28px",
-                    ...(hideJournal ? { color: "transparent", caretColor: "#293822", textShadow: "0 0 9px rgba(41,56,34,0.75)" } : {})
                   }}
                 />
               </div>

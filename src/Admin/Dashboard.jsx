@@ -785,15 +785,6 @@ const Dashboard = () => {
     const meditations = playsInRange.filter((play) => play.type === "meditation"); // guided, music and silent
     const affirmations = playsInRange.filter((play) => play.type === "affirmation");
 
-    let totalDays = 7;
-    if (selectedDate || selectedPeriod === "today") {
-      totalDays = 1;
-    } else if (range) {
-      totalDays = Math.max(1, Math.round((range.end.getTime() - range.start.getTime()) / 86400000));
-    } else {
-      totalDays = Math.max(1, intentionsProgress, breathingDays, meditationDays, affirmationDays, 30);
-    }
-
     return {
       periodDays: selectedDate ? 1 : getPeriodDays(selectedPeriod, Math.min(Date.now(), ...allTimes)),
       intentionsDays: uniqueDays(intentions),
