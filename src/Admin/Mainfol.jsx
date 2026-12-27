@@ -7,6 +7,7 @@ import FeedbackWidget from '../components/FeedbackWidget'
 import SubscriptionAlertBanner from '../components/SubscriptionAlertBanner'
 import FeatureHints from '../components/FeatureHints'
 import { getMySubscription } from '../Api/subscriptionApi'
+import { syncCurrency } from '../utils/currency'
 
 const Mainfol = () => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -21,6 +22,7 @@ const Mainfol = () => {
       try {
         const res = await getMySubscription();
         const sub = res?.data?.data?.subscription;
+        syncCurrency(res?.data?.data?.currency);
         if (sub?.tier) {
           localStorage.setItem('mentalswasthya_subscription_tier', sub.tier === 'executive' ? 'pro' : sub.tier);
           if (sub.billingCycle) localStorage.setItem('mentalswasthya_subscription_cycle', sub.billingCycle);
