@@ -543,7 +543,7 @@ const SilentMeditationScreen = () => {
 
             {/* Progress Bar */}
             <div className="w-full max-w-xs sm:max-w-sm mt-5">
-              <div className="flex items-center justify-between text-[11px] font-bold text-white/60 mb-1.5">
+              <div className={`flex items-center justify-between text-[11px] font-bold text-white/60 mb-1.5 ${isCountingDown ? "invisible" : ""}`}>
                 <span>0%</span>
                 <span className="text-[#a8c896] font-extrabold">{Math.round(progress)}%</span>
                 <span>100%</span>
